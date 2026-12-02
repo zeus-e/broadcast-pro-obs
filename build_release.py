@@ -113,6 +113,8 @@ def main():
         ]
         for f in web_files:
             cmd += ["--add-data", f"{HERE / f};."]
+        if (HERE / "dock").is_dir():
+            cmd += ["--add-data", f"{HERE / 'dock'};dock"]
         cmd.append(str(HERE / "MCCS_Broadcast_Pro.py"))
 
         print("Compilation PyInstaller en cours…", flush=True)

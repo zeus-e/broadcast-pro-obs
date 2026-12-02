@@ -1,0 +1,128 @@
+// dock/songs.js — Louange, import de chants et éditeur intégré
+'use strict';
+
+/* =====================================================================
+   2. LOUANGE (+ ÉDITEUR INTÉGRÉ)
+   ===================================================================== */
+const Sg = { songs: [], cur: null, units: [], idx: 0, editingId: null };
+async function syncSongsServer() {
+  MCCS.ls.set('mccs.chants', Sg.songs);
+  MCCS.send({ t: 'chants' }, { chants: Sg.songs });
+}
+async function loadSongs(fromSrv) {
+  let list = (await MCCS.idb.all('chants')).map(x => x.value);
+  const srv = MCCS.ls.get('mccs.chants', null);
+  if ((fromSrv || !list.length) && Array.isArray(srv)) {
+    if (fromSrv) await MCCS.idb.clear('chants');
+    for (const c of srv) await MCCS.idb.put('chants', c.id, c);
+    list = srv;
+  }
+  Sg.songs = list.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
+  renderSongs();
+}
+const parseStanzas = txt => txt.replace(/\r/g, '').split(/\n\s*\n/).map(s => s.split('\n').map(l => l.trim()).filter(Boolean)).filter(s => s.length);
+async function readText(file) {
+  const buf = await file.arrayBuffer();
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\uFEFF/, ''); }
+  catch (e) { return new TextDecoder('windows-1252').decode(buf); }
+}
+$('btnImportSongs').onclick = () => $('fileSongs').click();
+$('fileSongs').onchange = async e => {
+  for (const f of e.target.files) {
+    const text = await readText(f), title = f.name.replace(/\.txt$/i, '').trim();
+    await MCCS.idb.put('chants', norm(title), { id: norm(title), title, text, stanzas: parseStanzas(text), key: norm(title + ' ' + text) });
+  }
+  e.target.value = ''; await loadSongs(); await syncSongsServer();
+};
+$('btnNewSong').onclick = () => {
+  Sg.editingId = null; $('songEditTitleH').textContent = 'Nouveau chant';
+  $('seTitle').value = ''; $('seText').value = ''; $('songEditBox').style.display = ''; $('seTitle').focus();
+};
+$('btnEditSong').onclick = () => {
+  if (!Sg.cur) return;
+  Sg.editingId = Sg.cur.id; $('songEditTitleH').textContent = 'Modifier « ' + Sg.cur.title + ' »';
+  $('seTitle').value = Sg.cur.title; $('seText').value = Sg.cur.text || ''; $('songEditBox').style.display = ''; $('seText').focus();
+};
+$('btnCancelSong').onclick = () => { $('songEditBox').style.display = 'none'; };
+$('btnSaveSong').onclick = async () => {
+  const title = $('seTitle').value.trim(), text = $('seText').value.trim();
+  if (!title || !text) return;
+  const id = norm(title);
+  if (Sg.editingId && Sg.editingId !== id) await MCCS.idb.del('chants', Sg.editingId);
+  await MCCS.idb.put('chants', id, { id, title, text, stanzas: parseStanzas(text), key: norm(title + ' ' + text) });
+  $('songEditBox').style.display = 'none';
+  await loadSongs(); await syncSongsServer(); selectSong(id, 0);
+};
+function renderSongs() {
+  const q = norm($('songSearch').value), box = $('songList'); box.innerHTML = '';
+  const list = Sg.songs.filter(s => !q || (s.key || norm(s.title + ' ' + s.text)).includes(q));
+  if (!list.length) box.innerHTML = '<div class="it mut">' + (Sg.songs.length ? 'Aucun résultat' : 'Aucun chant : importez des fichiers .txt (strophes séparées par une ligne vide).') + '</div>';
+  list.forEach(s => {
+    const d = document.createElement('div'); d.className = 'it' + (Sg.cur && Sg.cur.id === s.id ? ' sel' : ''); d.textContent = s.title;
+    d.onclick = () => selectSong(s.id); box.appendChild(d);
+  });
+}
+$('songSearch').addEventListener('input', debounce(renderSongs, 150));
+$('songSearch').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.ctrlKey) return; e.preventDefault();
+  const first = $('songList').querySelector('.it:not(.mut)');
+  if (Sg.cur && preview && preview.kind === 'song' && $('songSearch').dataset.done === $('songSearch').value) goLive();
+  else if (first) { first.click(); $('songSearch').dataset.done = $('songSearch').value; }
+});
+function buildUnits() {
+  Sg.units = []; if (!Sg.cur) return;
+  const n = +S.songMode;
+  Sg.cur.stanzas.forEach((lines, si) => {
+    if (!n) Sg.units.push({ lines, si });
+    else for (let i = 0; i < lines.length; i += n) Sg.units.push({ lines: lines.slice(i, i + n), si });
+  });
+}
+function selectSong(id, idx, opts) {
+  Sg.cur = Sg.songs.find(s => s.id === id) || null;
+  buildUnits(); Sg.idx = idx || 0; renderSongs(); renderUnits(); pushUnit(opts);
+}
+function renderUnits() {
+  const box = $('unitList'); box.innerHTML = '';
+  $('songTitle').textContent = Sg.cur ? Sg.cur.title : 'Aucun chant sélectionné';
+  let last = -1;
+  Sg.units.forEach((u, i) => {
+    const d = document.createElement('div'); d.className = 'it' + (i === Sg.idx ? ' sel' : ''); d.dataset.i = i;
+    d.innerHTML = '<span class="n">' + (u.si !== last ? 'S' + (u.si + 1) : '') + '</span><span class="t"></span>';
+    d.lastChild.textContent = u.lines.join(' / '); last = u.si;
+    d.onclick = () => { Sg.idx = i; markUnits(); pushUnit(); };
+    box.appendChild(d);
+  });
+}
+function markUnits() {
+  $('unitList').childNodes.forEach(d => d.classList.toggle('sel', +d.dataset.i === Sg.idx));
+  const cur = $('unitList').querySelector('.sel'); if (cur) cur.scrollIntoView({ block: 'nearest' });
+}
+function pushUnit(opts) {
+  const u = Sg.units[Sg.idx];
+  setPreview(u ? { kind: 'song', title: Sg.cur.title, lines: u.lines } : null, opts);
+  updateHint();
+}
+function stepUnit(dir) {
+  if (!Sg.units.length) return;
+  const n = Sg.idx + dir; if (n < 0 || n >= Sg.units.length) return;
+  Sg.idx = n; markUnits(); pushUnit();
+}
+$('songMode').onchange = () => { S.songMode = $('songMode').value; saveS(); const id = Sg.cur && Sg.cur.id; if (id) selectSong(id); };
+$('songAlign').onchange = () => { ST.songAlign = $('songAlign').value; saveStyle(); };
+$('songFont').oninput = () => { ST.songFont = +$('songFont').value; $('songFontV').textContent = ST.songFont; saveStyle(); };
+$('songGrad').onchange = () => { ST.songGradient = $('songGrad').checked; saveStyle(); };
+$('btnSongToCd').onclick = () => {
+  if (!Sg.cur || !Sg.units.length) { toast('Sélectionnez d\'abord un chant.', true); return; }
+  Sg.units.forEach((u, idx) => {
+    CD.items.push({
+      id: MCCS.uid(),
+      type: 'song',
+      label: Sg.cur.title + ' (' + (idx + 1) + '/' + Sg.units.length + ') — ' + u.lines[0].slice(0, 32),
+      payload: { kind: 'song', title: Sg.cur.title, lines: u.lines }
+    });
+  });
+  saveCd(); renderCd(); toast(Sg.units.length + ' blocs de « ' + Sg.cur.title + ' » ajoutés au conducteur.');
+};
+$('btnDelSong').onclick = async () => { if (Sg.cur && await askConfirm('Supprimer le chant', 'Supprimer le chant « ' + Sg.cur.title + ' » ?')) { await MCCS.idb.del('chants', Sg.cur.id); Sg.cur = null; Sg.units = []; renderUnits(); await loadSongs(); await syncSongsServer(); } };
+$('btnDelAllSongs').onclick = async () => { if (Sg.songs.length && await askConfirm('Vider le recueil', 'Supprimer TOUS les chants (' + Sg.songs.length + ') ?')) { await MCCS.idb.clear('chants'); Sg.cur = null; Sg.units = []; renderUnits(); await loadSongs(); await syncSongsServer(); } };
+

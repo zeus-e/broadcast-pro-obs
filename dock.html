@@ -9,121 +9,15 @@
      Nom : Régie MCCS      URL : http://localhost:8800/dock.html      (serveur : python serveur.py)
   Raccourcis : ↑/↓ · Espace · Retour arrière = naviguer (aperçu) · Entrée = envoyer à l'antenne · Échap = effacer
 -->
-<style>
-  :root{--bg:#14161b;--bg2:#1c1f27;--bg3:#262a35;--line:#333847;--txt:#e9ebf2;--mut:#98a0b3;--or:#F5D033;--nuit:#141A5E;--roi:#15329C;--indigo:#2A175E;--red:#d64545;--ok:#3fb56f}
-  *{box-sizing:border-box}
-  html,body{margin:0;background:var(--bg);color:var(--txt);font:13px/1.35 'Segoe UI',system-ui,Arial,sans-serif}
-  body{min-width:340px;padding:6px}
-  button,select,input,textarea{font:inherit;color:var(--txt);background:var(--bg3);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
-  input[type=checkbox],input[type=radio],input[type=range]{padding:0;accent-color:var(--or)}
-  button{cursor:pointer} button:hover{border-color:var(--or)}
-  button.go{background:#1f7a46;border-color:#2aa561;font-weight:700} button.stop{background:#8a2b2b;border-color:#c04646;font-weight:700}
-  button.pri{background:var(--roi);border-color:#3b5bd0;font-weight:600}
-  button.sm{padding:2px 7px;font-size:12px}
-  textarea{width:100%;resize:vertical}
-  input[type=text],input[type=search],input:not([type]),select,textarea{width:100%}
-  h4{margin:12px 0 5px;color:var(--or);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
-  label{display:flex;align-items:center;gap:6px;margin:3px 0} label.col{flex-direction:column;align-items:stretch;gap:2px}
-  .row{display:flex;gap:6px;align-items:center;margin:4px 0} .row>*{flex:1} .row>.fix{flex:none}
-  .mut{color:var(--mut);font-size:12px}
-
-  /* moniteurs */
-  #monitors{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-  #monitors.big{grid-template-columns:1fr}
-  .mon{background:var(--bg2);border:2px solid var(--line);border-radius:8px;padding:4px}
-  .mon.live{border-color:var(--red)} .mon.live.on{box-shadow:0 0 0 2px rgba(214,69,69,.35)}
-  .mon-h{display:flex;justify-content:space-between;gap:6px;font-size:11px;font-weight:700;letter-spacing:.08em;margin-bottom:3px}
-  .mon-h b{flex:none} .mon-h span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .mon.live .mon-h b{color:var(--red)} .mon:not(.live) .mon-h b{color:var(--or)}
-  .frame{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:4px;background:#000}
-  .frame iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none}
-  #actions{display:flex;gap:5px;margin:6px 0 2px;flex-wrap:wrap} #actions button{flex:1;min-width:56px;padding:7px 4px}
-  #nextHint{font-size:12px;color:var(--mut);min-height:17px;margin:2px 2px 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-
-  /* onglets */
-  #tabs{display:flex;gap:2px;border-bottom:2px solid var(--line);margin-top:4px;flex-wrap:wrap}
-  #tabs button{flex:1;border-radius:6px 6px 0 0;border-bottom:0;padding:6px 3px;font-size:12px;white-space:nowrap}
-  #tabs button.on{background:var(--roi);border-color:#3b5bd0;color:#fff;font-weight:700}
-  .pane{display:none;padding:6px 2px 30px} .pane.on{display:block}
-
-  .list{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:var(--bg2)}
-  .list .it{padding:5px 8px;border-bottom:1px solid var(--line);cursor:pointer;display:flex;gap:7px}
-  .list .it:hover{background:var(--bg3)} .list .it.sel{background:#243a8a;outline:1px solid var(--or)}
-  .list .it .n{color:var(--or);font-weight:700;min-width:28px;text-align:right;flex:none}
-  .list .it .t{flex:1}
-  .list .it .t b{color:var(--or)}
-  .chip{display:inline-flex;align-items:center;gap:5px;background:var(--bg3);border:1px solid var(--line);border-radius:999px;padding:3px 4px 3px 10px;margin:2px;cursor:pointer}
-  .chip.sel{background:var(--indigo);border-color:var(--or)} .chip i{font-style:normal;color:var(--mut);padding:0 6px}
-  .card{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:7px;margin:6px 0}
-  .card h5{margin:0 0 4px;font-size:12px;color:var(--or)}
-  .vu{height:10px;background:var(--bg3);border-radius:5px;overflow:hidden;border:1px solid var(--line)} .vu i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ok),var(--or),var(--red))}
-  #voiceLog{max-height:130px;overflow:auto;background:var(--bg2);border:1px solid var(--line);border-radius:6px;padding:4px 7px;font-size:12px}
-  #voiceLog div{padding:1px 0;border-bottom:1px dashed var(--line)}
-  .badge{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;background:var(--bg3);border:1px solid var(--line)} .badge.ok{border-color:var(--ok);color:var(--ok)} .badge.err{border-color:var(--red);color:var(--red)}
-  .logo-slot{display:flex;align-items:center;gap:6px;margin:4px 0} .logo-slot img{width:34px;height:34px;object-fit:contain;background:var(--bg3);border-radius:6px;flex:none}
-  .logo-slot span{flex:1}
-  .dayrow{display:grid;grid-template-columns:90px 1fr 90px auto;gap:4px;margin:4px 0;align-items:center}
-  .dayrow .ctl{display:flex;gap:2px}
-  #progPrev{max-width:100%}
-  .vis-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:6px}
-  .vis{position:relative;background:repeating-conic-gradient(#2c303b 0 25%,#22252e 0 50%) 0 0/16px 16px;border:1px solid var(--line);border-radius:6px;overflow:hidden;cursor:pointer}
-  .vis:hover{border-color:var(--or)} .vis.sel{outline:2px solid var(--or)}
-  .vis img{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
-  .vis .cap{background:rgba(15,17,24,.88);padding:3px 5px;font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .vis .del{position:absolute;top:3px;right:3px;background:rgba(138,43,43,.9);border:0;border-radius:4px;color:#fff;padding:1px 5px;font-size:10px}
-  .vis .vthumb{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;aspect-ratio:16/9;background:#141A5E;color:var(--or);font-weight:700;font-size:12px;gap:2px}
-  .vis .vthumb span{font-size:10px;color:var(--mut);font-weight:400}
-  .pills{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}
-  .pills button{flex:1;padding:4px 6px;font-size:12px}
-  .pills button.on{background:var(--roi);border-color:var(--or);font-weight:700}
-  #topbar{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 5px;font-size:11px}
-  #topbar b{color:var(--or);letter-spacing:.06em}
-  #licPill{cursor:pointer}
-  .colpick{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:6px 0}
-  .colpick label{flex-direction:column;align-items:stretch;font-size:11px;color:var(--mut);gap:2px}
-  .colpick input[type=color]{width:100%;height:26px;padding:1px;border-radius:4px;cursor:pointer}
-  #licModal,#obModal,#cfModal,#edModal{position:fixed;inset:0;z-index:99;background:rgba(10,12,18,.9);display:none;align-items:center;justify-content:center;padding:16px}
-  #licModal.on,#obModal.on,#cfModal.on,#edModal.on{display:flex}
-  #licModal .box,#obModal .box,#cfModal .box,#edModal .box{max-width:440px;width:100%;background:var(--bg2);border:2px solid var(--or);border-radius:12px;padding:14px}
-  #toast{position:fixed;left:50%;bottom:16px;transform:translate(-50%,16px);z-index:120;background:var(--bg2);color:var(--txt);border:2px solid var(--or);
-    border-radius:8px;padding:8px 14px;font-size:12px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.5)}
-  #toast.on{opacity:1;transform:translate(-50%,0)} #toast.err{border-color:var(--red)}
-  #obsScenes{display:none;flex-wrap:wrap;gap:4px;margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
-  #obsScenes.on{display:flex}
-  #obsScenes button{padding:3px 7px;font-size:11px;flex:1 0 auto}
-  #obsScenes button.live{background:var(--red);border-color:#ff7b7b;color:#fff;font-weight:700}
-  #proposals{display:none;flex-direction:column;gap:4px;margin:4px 0 6px}
-  #proposals.on{display:flex}
-  .prop{display:flex;align-items:center;gap:6px;background:var(--indigo);border:1px solid var(--or);border-radius:8px;padding:5px 8px;font-size:12px}
-  .prop span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  #obsBar{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
-  #shell{display:block}
-  #work{min-width:0}
-  .subtabs{display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 8px}
-  .subtabs button{flex:1;padding:5px 6px;font-size:12px;background:var(--bg2)}
-  .subtabs button.on{background:var(--indigo);border-color:var(--or);color:var(--or);font-weight:700}
-  .subpane{display:none} .subpane.on{display:block}
-  @media (min-width:820px){
-    body{height:100vh;overflow:hidden;display:flex;flex-direction:column;padding:8px 12px}
-    #shell{flex:1;min-height:0;display:grid;grid-template-columns:360px 1fr;gap:12px;align-items:start}
-    #rail{height:100%;overflow:auto;padding-right:4px}
-    #rail #monitors{grid-template-columns:1fr}
-    #btnBig{display:none}
-    #work{height:100%;display:flex;flex-direction:column;min-height:0}
-    #tabs{margin-top:0;flex:none}
-    .pane.on{flex:1;overflow:auto;padding:8px 6px 24px}
-    .list{max-height:300px}
-  }
-  kbd{background:var(--bg3);border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:11px}
-</style>
+<link rel="stylesheet" href="dock/dock.css">
 </head>
 <body>
-<div id="topbar"><b id="brandTitle">BROADCAST PRO — RÉGIE CULTE</b><div id="obsBar"><span id="obsScBadge" class="badge">OBS : —</span><span id="obsStrBadge" class="badge">LIVE OFF</span><span id="obsRecBadge" class="badge">REC OFF</span></div><span id="licPill" class="badge">vérification…</span></div>
+<div id="topbar"><b id="brandTitle">BROADCAST PRO — RÉGIE CULTE</b><div id="obsBar"><button id="btnStudioMode" class="badge ok" title="Activer ou désactiver l'écran Aperçu (Mode Studio)">🎛 Mode Studio ON</button><button id="btnOutQuick" class="badge" title="Ouvrir ou fermer la sortie Écran 2 / Vidéoprojecteur / ATEM">📽 Écran 2</button><span id="obsScBadge" class="badge">OBS : —</span><span id="obsStrBadge" class="badge">LIVE OFF</span><span id="obsRecBadge" class="badge">REC OFF</span></div><span id="licPill" class="badge">vérification…</span></div>
 <div id="shell">
 <aside id="rail">
 <!-- ===== Double zone : Aperçu privé / En direct ===== -->
 <section id="monitors">
-  <div class="mon"><div class="mon-h"><b>APERÇU</b><span id="prevInfo" class="mut"></span></div>
+  <div class="mon" id="monPrev"><div class="mon-h"><b>APERÇU</b><span id="prevInfo" class="mut"></span></div>
     <div class="frame"><iframe id="frPrev" src="overlay.html?target=preview&bg=1" title="Aperçu"></iframe></div></div>
   <div class="mon live" id="monLive"><div class="mon-h"><b>● EN DIRECT</b><span id="liveInfo" class="mut"></span></div>
     <div class="frame"><iframe id="frLive" src="overlay.html?target=live&bg=1" title="En direct"></iframe></div></div>
@@ -147,15 +41,67 @@
 
 <!-- ===================== 1. PAROLE (BIBLE) ===================== -->
 <section class="pane" id="pane0">
-  <div class="row"><label class="col">Bible principale (V1)<select id="selV1"></select></label></div>
-  <div class="row"><label class="fix"><input type="checkbox" id="chkDual"> Afficher 2 versions simultanément</label></div>
+  <div class="row" style="flex-wrap:wrap">
+    <label class="col" style="min-width:160px">Bible principale (V1)<select id="selV1"></select></label>
+    <label class="fix" style="align-self:flex-end;padding-bottom:5px"><input type="checkbox" id="chkDual"> 2 versions</label>
+  </div>
   <div class="row" id="rowV2"><label class="col">Bible secondaire (V2)<select id="selV2"></select></label></div>
   <div class="row"><input id="refInput" type="search" placeholder="Référence (Jean 3:16 · Masese 26:25 · Romains 8:28-30) ou mots-clés" autocomplete="off"></div>
-  <div class="mut" id="refMsg">Entrée : afficher la référence en aperçu · Entrée encore : antenne.</div>
+  <div class="mut" id="refMsg">Entrée : aperçu · 2ᵉ Entrée : antenne · Ou naviguez par Livres / Chapitres / Versets ci-dessous.</div>
   <div class="list" id="results" style="display:none"></div>
-  <h4 id="chapTitle" style="display:none"></h4>
-  <div class="list" id="verseList" style="display:none;max-height:300px"></div>
-  <div class="mut" id="verseTip" style="display:none">Clic = un verset · Maj+clic = plage de versets.</div>
+
+  <div id="bibNav">
+    <div id="bibNavHead">
+      <span id="bibNavTitle">Livres</span>
+      <div id="bibVerBar"></div>
+    </div>
+    <div id="bibStage">
+      <div id="bibBooksView">
+        <div class="b-sec">Ancien Testament</div>
+        <div class="bgrid" id="bibGridAT"></div>
+        <div class="b-sec">Nouveau Testament</div>
+        <div class="bgrid" id="bibGridNT"></div>
+      </div>
+      <div id="bibChapsView" style="display:none">
+        <button class="bib-back" id="btnBackBooks">◀ Livres</button>
+        <div class="numgrid" id="bibChapsGrid"></div>
+      </div>
+      <div id="bibVersesView" style="display:none">
+        <div class="row" style="justify-content:space-between;margin:0 0 5px">
+          <button class="bib-back fix" id="btnBackChaps" style="margin:0">◀ Chapitres</button>
+          <button class="sm pri fix" id="btnAllVerses">Tous les versets</button>
+        </div>
+        <div class="numgrid" id="bibVersesGrid"></div>
+      </div>
+      <div id="bibTextView" style="display:none">
+        <div class="row" style="justify-content:space-between;margin:0 0 4px">
+          <button class="bib-back fix" id="btnBackVerses" style="margin:0">◀ Versets</button>
+          <span class="mut" id="chapTitle" style="font-weight:700;color:var(--or)"></span>
+        </div>
+        <div class="list" id="verseList" style="max-height:290px"></div>
+        <div class="mut" id="verseTip" style="margin-top:4px">Clic = Aperçu · ▶ = Direct · ＋ = Conducteur · Maj+clic = plage de versets.</div>
+      </div>
+    </div>
+  <div id="bibNavFoot">
+      <button class="btab on" data-bv="books" id="bibTabBooks">Livres</button>
+      <button class="btab" data-bv="chapters" id="bibTabChaps" disabled>Chapitres</button>
+      <button class="btab" data-bv="verses" id="bibTabVerses" disabled>Versets</button>
+      <button class="btab" data-bv="text" id="bibTabText" disabled>Texte</button>
+      <span style="flex:1"></span>
+      <button class="sm fix" id="btnVPrev" title="Verset précédent">▲</button>
+      <button class="sm fix" id="btnVNext" title="Verset suivant">▼</button>
+    </div>
+  </div>
+  <div class="row" id="bibQuickPos" style="flex-wrap:wrap;margin:4px 0">
+    <span class="mut fix">Cadre Bible :</span>
+    <select id="selVerseBgQuick" style="max-width:190px"></select>
+    <button class="sm pri fix" id="btnImportVerseBgQuick" title="Importer un cadre/fond PNG pour la Bible (auto-cadré)">＋ Cadre (.png)</button>
+    <button class="sm fix" data-vp="full">↻ Plein bas</button>
+    <button class="sm fix" data-vp="rightOfGif">Bas-droite (500px)</button>
+    <button class="sm fix" id="btnBibPlaceStage" title="Glisser la zone Bible & les GIF sur l'écran 16:9">📐 Placer librement…</button>
+  </div>
+  <input type="file" id="fileVerseBg" accept="image/*" hidden>
+
   <div id="recentBox" style="display:none;margin-top:6px"><h4>Versets récents (15 derniers)</h4><div id="recentList"></div></div>
   <div id="noBible" class="card mut" style="display:none">Aucune Bible chargée. Importez directement vos fichiers <b>.bib</b> (BibleShow 5) ou <b>.json</b> :
     <div class="row"><button id="btnImportBible" class="pri">＋ Importer des Bibles (.bib / .json)</button></div></div>
@@ -212,12 +158,14 @@
 
   <h4>Visuels PNG (badges &amp; logo coin permanent)</h4>
   <div class="card">
-    <div class="row"><label class="fix"><input type="checkbox" id="chkCorner"> <b>Logo coin permanent (ON/OFF)</b></label>
-      <select id="selCorner"></select></div>
+    <div class="row"><label class="fix"><input type="checkbox" id="chkCorner"> <b>Logo coin fixe (ON/OFF)</b></label>
+      <select id="selCorner"></select>
+      <button class="sm pri fix" id="btnCornerToLayer" title="Désactiver le coin fixe et le rendre déplaçable/redimensionnable librement">📐 Libre</button></div>
     <div class="row"><button class="pri" id="btnImportVis">＋ Importer des visuels (.png)</button>
+      <button class="sm" id="btnOpenLayersFromVis" title="Disposer plusieurs GIF / images ensemble">📐 Calques libres</button>
       <label class="fix">Durée badge<select id="visHide"><option value="0">Manuel</option><option value="8">8 s</option><option value="12">12 s</option><option value="20">20 s</option></select></label></div>
     <input type="file" id="fileVis" accept="image/png,image/*" multiple hidden>
-    <div class="mut">Clic = charger le visuel en <b>Aperçu</b> · <kbd>Entrée</kbd> = antenne · <kbd>Échap</kbd> = effacer.</div>
+    <div class="mut">Clic = charger le visuel en <b>Aperçu</b> · <b>＋ Calque</b> = superposer/placer librement · <kbd>Échap</kbd> = effacer.</div>
     <div class="vis-grid" id="visGrid"></div>
   </div>
 
@@ -309,7 +257,33 @@
     <label><input type="checkbox" id="vTags"> Afficher les balises [LSG] / [MNB]</label>
     <label><input type="checkbox" id="vNums"> Numéros de versets (passages de plusieurs versets)</label>
     <label><input type="checkbox" id="vGrad"> Dégradé de protection bas d'écran (versets)</label>
+    <h4>Zone &amp; Cadre Bible (éviter un GIF / contenir dans un cadre)</h4>
+    <div class="row" style="flex-wrap:wrap">
+      <label class="col" style="min-width:160px">Arrière-plan / Cadre Bible<select id="selVerseBg"></select></label>
+      <button class="sm pri fix" id="btnImportVerseBg" style="align-self:flex-end">＋ Cadre (.png)</button>
+      <button class="sm fix" id="btnAutoFitBg" style="align-self:flex-end" title="Détecter les bords du cadre et ajuster la Bible dedans">📐 Auto-cadrer</button>
+    </div>
+    <label><input type="checkbox" id="vBgAlways"> Toujours afficher le cadre Bible (même sans verset)</label>
+    <div class="row" id="vPosPresets" style="flex-wrap:wrap">
+      <button class="sm" data-vp="full">Plein bas</button>
+      <button class="sm pri" data-vp="rightOfGif">À droite d'un GIF</button>
+      <button class="sm" data-vp="leftOfGif">À gauche d'un GIF</button>
+      <button class="sm" data-vp="top">En haut</button>
+    </div>
+    <div class="row">
+      <label class="col"><div>Marge gauche : <span id="vLeftV"></span> px</div><input type="range" id="vLeft" min="20" max="1100" step="10"></label>
+      <label class="col"><div>Marge droite : <span id="vRightV"></span> px</div><input type="range" id="vRight" min="10" max="1100" step="10"></label>
+    </div>
+    <div class="row">
+      <label class="col"><div>Distance haut / bas : <span id="vYV"></span> px</div><input type="range" id="vY" min="10" max="650" step="10"></label>
+      <label class="col"><div>Depuis le haut (0=auto) : <span id="vTopPxV"></span> px</div><input type="range" id="vTopPx" min="0" max="950" step="5"></label>
+    </div>
+    <div class="row">
+      <label class="col"><div>Hauteur max cadre : <span id="vMaxHV"></span> px</div><input type="range" id="vMaxH" min="90" max="650" step="10"></label>
+      <label class="col"><div>Éviter logos titre (droite) : <span id="vRefPadV"></span> px</div><input type="range" id="vRefPad" min="0" max="500" step="10"></label>
+    </div>
     <h4>Mise en scène &amp; Typographie (par Siège)</h4>
+    <label><input type="checkbox" id="chkStudioMode"> Mode Studio (afficher l'écran Aperçu avant le direct)</label>
     <div class="row">
       <label class="col">Police<select id="vFontFamily"><option value="condensed">Condensée (Broadcast)</option><option value="modern">Moderne (Sans-serif)</option><option value="classic">Classique (Serif)</option><option value="impact">Impact (Titres forts)</option></select></label>
       <label class="col">Position<select id="vOverlayPos"><option value="bottom">Bas d'écran</option><option value="top">Haut d'écran</option></select></label>
@@ -353,6 +327,19 @@
   </div>
 
   <div class="subpane" id="st3">
+    <h4>📽 Sortie directe (Écran 2 · Vidéoprojecteur · ATEM · NDI)</h4>
+    <div class="card">
+      <div class="row">
+        <label class="col">Moniteur cible<select id="selOutScreen"></select></label>
+        <label class="col">Fond de sortie<select id="selOutBg"><option value="black">Noir (Vidéoprojecteur / Luma ATEM)</option><option value="green">Vert Chroma (#00b140 ATEM)</option><option value="blue">Bleu Chroma (#0047bb)</option><option value="theme">Thème Église (Plein écran salle)</option></select></label>
+      </div>
+      <div class="row" style="flex-wrap:wrap">
+        <label class="fix"><input type="checkbox" id="chkOutFull" checked> Plein écran (si 2ᵉ moniteur)</label>
+        <button id="btnOutToggle" class="pri">📽 Ouvrir Écran 2</button>
+        <button id="btnOutPop" class="sm fix" title="Ouvrir la sortie dans une fenêtre navigateur">↗ Web</button>
+      </div>
+      <div class="mut" id="outMsg">Sortie directe sans OBS. Pour NDI vers un autre PC : activez DistroAV dans OBS ou ouvrez l'URL Overlay sur le 2ᵉ PC.</div>
+    </div>
     <h4>Assistant OBS Studio (installation en 1 clic)</h4>
     <div class="card">
       <div class="row"><button id="btnObsScan" class="sm">🔍 Détecter OBS</button><button id="btnObsInstall" class="pri">✨ Installer les scènes dans OBS</button></div>
@@ -391,6 +378,51 @@
 
 <!-- ===================== 6. MÉDIATHÈQUE (AFFICHE MCCS) ===================== -->
 <section class="pane" id="pane5">
+  <div class="card">
+    <div class="row" style="margin:0;flex-wrap:wrap">
+      <b style="color:var(--or);font-size:12px">📐 Scène libre façon OBS (<span id="layCount">0</span> calque(s))</b>
+      <span style="flex:1"></span>
+      <button class="sm pri" id="btnLayImport" title="Importer des GIF ou PNG et les placer librement">＋ GIF / Image</button>
+      <button class="sm" id="btnLayShowAll">👁 Tout afficher</button>
+      <button class="sm" id="btnLayHideAll">Tout masquer</button>
+      <button class="sm" id="btnBibReset" title="Remettre la Bible en bas sans cadre">↻ Bible</button>
+      <button class="sm stop" id="btnLayClear">Vider</button>
+    </div>
+    <input type="file" id="fileLayImport" accept="image/*" multiple hidden>
+    <div class="row" id="cornerWarnBar" style="display:none;background:rgba(42,23,94,.65);border:1px solid var(--or);border-radius:6px;padding:4px 7px;margin:4px 0">
+      <span id="cornerWarnTxt" style="font-size:11.5px;color:var(--or)"></span>
+      <button class="sm pri fix" id="btnWarnConvCorner">📐 Rendre libre</button>
+      <button class="sm stop fix" id="btnWarnOffCorner">🚫 Masquer</button>
+    </div>
+    <div class="mut">Glissez chaque GIF/image ou la <b>ZONE BIBLE</b> librement sur l'écran. Activez/désactivez via <b>👁</b> à tout moment :</div>
+    <div id="layerStage"><img id="layerStageBibBg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;display:none;z-index:1"><div id="layerBibZone"><span class="bz-h bz-l" title="Décaler marge gauche"></span>ZONE BIBLE (glisser)<span class="bz-h bz-r" title="Décaler marge droite"></span><span class="bz-h bz-b" title="Hauteur max"></span></div></div>
+    <div id="layerProps" style="display:none">
+      <div class="row" style="flex-wrap:wrap;margin:2px 0">
+        <b id="laySelName" style="color:var(--or);font-size:12px">Calque</b>
+        <span style="flex:1"></span>
+        <button class="sm" id="btnLayZPos" title="Passer sous ou sur le texte">🔽 Sous texte</button>
+        <button class="sm" id="btnLayTrim" title="Recadrer les bords vides transparents du PNG">✂ Recadrer</button>
+        <button class="sm pri" id="btnLayFitBible" title="Placer la Bible à l'intérieur de ce calque">🧲 Bible dedans</button>
+      </div>
+      <div class="row" style="flex-wrap:wrap;margin:2px 0">
+        <button class="sm" data-lpos="tl" title="Haut-gauche">↖</button>
+        <button class="sm" data-lpos="tr" title="Haut-droite">↗</button>
+        <button class="sm" data-lpos="bl" title="Bas-gauche">↙</button>
+        <button class="sm" data-lpos="br" title="Bas-droite">↘</button>
+        <button class="sm" data-lpos="c" title="Centre">•</button>
+        <button class="sm" data-lpos="full" title="Plein écran 100%">⛶ 100%</button>
+      </div>
+      <div class="row">
+        <label class="col"><div>X : <span id="layXV"></span> %</div><input type="range" id="layX" min="-25" max="95" step="1"></label>
+        <label class="col"><div>Y : <span id="layYV"></span> %</div><input type="range" id="layY" min="-25" max="95" step="1"></label>
+      </div>
+      <div class="row">
+        <label class="col"><div>Taille : <span id="layWV"></span> %</div><input type="range" id="layW" min="3" max="120" step="1"></label>
+        <label class="col"><div>Opacité : <span id="layOpV"></span> %</div><input type="range" id="layOp" min="10" max="100" step="2"></label>
+      </div>
+    </div>
+    <div class="list" id="layerList" style="max-height:130px;margin-top:4px"></div>
+  </div>
   <div class="row"><input id="medDir" readonly placeholder="Dossier des médias / affiches"><button class="fix sm pri" id="btnMedPick">📁 Dossier…</button><button class="fix sm" id="btnMedRefresh">↻</button></div>
   <div class="row"><input id="medSearch" type="search" placeholder="Filtrer par nom (intercession, culte, retraite…)" autocomplete="off"><select id="medSub" style="max-width:140px"><option value="">Tous dossiers</option></select></div>
   <div class="pills" id="medKind"><button data-k="" class="on">Tous</button><button data-k="video">Vidéos</button><button data-k="gif">GIF</button><button data-k="image">Images</button></div>
@@ -453,1761 +485,15 @@
 <script src="common.js"></script>
 <script src="qr.js"></script>
 <script src="books_i18n.js"></script>
-<script>
-(function () {
-  'use strict';
-  const $ = id => document.getElementById(id);
-  const E = MCCS.esc, norm = MCCS.norm;
-  const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
-  let toastT = null;
-  function toast(msg, err) {
-    const el = $('toast'); if (!el) return;
-    el.textContent = msg; el.className = 'on' + (err ? ' err' : '');
-    clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), err ? 4500 : 2800);
-  }
-  function askConfirm(title, text) {
-    return new Promise(res => {
-      $('cfTitle').textContent = title || 'Confirmation';
-      $('cfText').textContent = text || '';
-      $('cfModal').classList.add('on');
-      const done = v => { $('cfModal').classList.remove('on'); $('cfOk').onclick = $('cfCancel').onclick = null; res(v); };
-      $('cfOk').onclick = () => done(true);
-      $('cfCancel').onclick = () => done(false);
-    });
-  }
-  function askInput(title, val) {
-    return new Promise(res => {
-      $('edTitle').textContent = title || 'Modifier';
-      $('edInput').value = val || '';
-      $('edModal').classList.add('on');
-      setTimeout(() => $('edInput').focus(), 20);
-      const done = v => { $('edModal').classList.remove('on'); $('edOk').onclick = $('edCancel').onclick = $('edInput').onkeydown = null; res(v); };
-      $('edOk').onclick = () => done($('edInput').value);
-      $('edCancel').onclick = () => done(null);
-      $('edInput').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); done($('edInput').value); } else if (e.key === 'Escape') { e.preventDefault(); done(null); } };
-    });
-  }
-  let SESSION = { role: 'operator', tabletMode: false, tabletUrl: '' };
-  let OBS_SRV = { connected: false, scenes: [], scene: '', streaming: false, streamTimecode: '00:00:00', recording: false, recordTimecode: '00:00:00' };
-  const proposals = [];
-  let S = MCCS.getSettings(), ST = MCCS.getStyle(), PG = MCCS.getProgramme();
-  const saveS = debounce(() => { MCCS.ls.set('mccs.settings', S); MCCS.send({ t: 'settings' }, { settings: S }); }, 250);
-  const saveStyle = () => { MCCS.ls.set('mccs.style', ST); MCCS.send({ t: 'style' }, { style: ST }); };
-  let activeTab = +MCCS.ls.get('mccs.tab', 0);
-
-  /* =====================================================================
-     APERÇU / DIRECT
-     ===================================================================== */
-  let preview = null, live = MCCS.ls.get('mccs.live', null), liveMedia = MCCS.ls.get('mccs.media', null);
-  live = live && live.payload ? live.payload : null;
-
-  function summary(p) {
-    if (!p) return '';
-    if (p.kind === 'verse') return p.ref;
-    if (p.kind === 'song') return (p.title ? p.title + ' — ' : '') + (p.lines || []).join(' / ');
-    if (p.kind === 'sticker') return 'Visuel : ' + (p.label || '');
-    if (p.kind === 'media') return 'Média : ' + (p.name || p.rel || '');
-    return (p.pill ? p.pill + ' — ' : '') + (p.title || '');
-  }
-  function refreshInfo() {
-    $('prevInfo').textContent = summary(preview).slice(0, 48);
-    const liveTxt = [summary(live), summary(liveMedia)].filter(Boolean).join(' · ');
-    $('liveInfo').textContent = liveTxt.slice(0, 48);
-    $('monLive').classList.toggle('on', !!(live || liveMedia));
-  }
-  /** Charge l'aperçu privé. SEULE fonction que la reconnaissance vocale est autorisée à appeler. */
-  function setPreview(p) {
-    preview = p;
-    if (p && p.kind === 'media') {
-      MCCS.send({ t: 'clear', target: 'preview' });
-      MCCS.send({ t: 'media', target: 'preview', payload: p });
-    } else {
-      MCCS.send({ t: 'media', target: 'preview', payload: null });
-      MCCS.send({ t: p ? 'show' : 'clear', target: 'preview', payload: p });
-    }
-    refreshInfo();
-  }
-  /** Envoi à l'antenne : uniquement depuis une action manuelle (touche Entrée / bouton Afficher). */
-  function goLive() {
-    if (!preview || SESSION.role !== 'operator') return;
-    if (preview.kind === 'media') {
-      liveMedia = Object.assign({}, preview);
-      MCCS.ls.set('mccs.media', liveMedia);
-      MCCS.send({ t: 'media', target: 'live', payload: liveMedia }, { media: liveMedia });
-      refreshInfo();
-      return;
-    }
-    live = Object.assign({}, preview);
-    const at = Date.now();
-    const rec = { payload: live, at };
-    MCCS.ls.set('mccs.live', rec);
-    MCCS.send({ t: 'show', target: 'live', payload: Object.assign({ at }, live) }, { live: rec });
-    if (live.kind === 'verse') recordRecentVerse(live);
-    refreshInfo();
-  }
-  function clearMedia() {
-    if (SESSION.role !== 'operator') return;
-    liveMedia = null; MCCS.ls.set('mccs.media', null);
-    MCCS.send({ t: 'media', target: 'live', payload: null }, { media: null });
-    refreshInfo();
-  }
-  function clearLive() {
-    if (SESSION.role !== 'operator') return;
-    if (live) {
-      live = null; MCCS.ls.set('mccs.live', null);
-      MCCS.send({ t: 'clear', target: 'live' }, { live: null });
-      refreshInfo();
-    } else if (liveMedia) clearMedia();
-  }
-  MCCS.on(m => {
-    if (m.t === 'hello' && m.target === 'preview') {
-      if (preview && preview.kind === 'media') MCCS.send({ t: 'media', target: 'preview', payload: preview });
-      else MCCS.send({ t: preview ? 'show' : 'clear', target: 'preview', payload: preview });
-    }
-    if (m.t === 'autohidden') { live = null; MCCS.ls.set('mccs.live', null); refreshInfo(); }
-    if (m.t === 'visuels') loadVisuels();
-    if (m.t === 'conducteur') loadConducteur();
-    if (m.t === 'chants') loadSongs(true);
-    if (m.t === 'intervenants') loadSpeakers(true);
-    if (m.t === 'programme') { PG = MCCS.getProgramme(); initPG(); syncAutoPresets(); renderPresets(); }
-    if (m.t === 'style') { ST = MCCS.getStyle(); initStyleUI(); initThemeUI(); }
-    if (m.t === 'settings') { S = MCCS.getSettings(); renderPresets(); }
-    if (m.t === 'obs_status' && m.data) applyObsBridge(m.data);
-    if (m.t === 'proposal' && m.proposal && SESSION.role === 'operator') addProposal(m.proposal);
-    if (m.t === 'recentVerses') loadRecentVerses();
-    if (m.t === 'countdown') loadCountdownUI();
-    if (m.t === 'ticker') loadTickerUI();
-    if (m.t === 'sermon') loadSermonUI();
-    if (m.t === 'stageTimer') loadStageControls();
-    if (m.t === 'sites') renderSites();
-  });
-
-  /* moniteurs : mise à l'échelle des iframes 1920×1080 */
-  function fitFrames() {
-    document.querySelectorAll('.frame').forEach(f => {
-      const i = f.querySelector('iframe'); if (i) i.style.transform = 'scale(' + (f.clientWidth / 1920) + ')';
-    });
-  }
-  new ResizeObserver(fitFrames).observe(document.body);
-  $('btnBig').onclick = () => { $('monitors').classList.toggle('big'); fitFrames(); setTimeout(fitFrames, 50); };
-
-  /* =====================================================================
-     NAVIGATION / ONGLETS / CLAVIER
-     ===================================================================== */
-  function showTab(i) {
-    activeTab = i; MCCS.ls.set('mccs.tab', i);
-    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', +b.dataset.tab === i));
-    document.querySelectorAll('.pane').forEach((p, k) => p.classList.toggle('on', k === i));
-    if (i === 3) setTimeout(fitFrames, 30);
-    updateHint();
-  }
-  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showTab(+b.dataset.tab));
-
-  function navigate(dir) { if (activeTab === 0) stepVerse(dir); else if (activeTab === 1) stepUnit(dir); else if (activeTab === 6) stepCd(dir); }
-  $('btnPrev').onclick = () => navigate(-1);
-  $('btnNext').onclick = () => navigate(1);
-  $('btnLive').onclick = goLive;
-  $('btnClear').onclick = clearLive;
-  document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
-  document.addEventListener('change', e => { if (e.target.tagName === 'SELECT') e.target.blur(); });   // libère les raccourcis clavier
-
-  document.addEventListener('keydown', e => {
-    const t = e.target, tag = t.tagName;
-    const typing = (tag === 'INPUT' && !['checkbox', 'radio', 'range', 'button', 'file'].includes(t.type)) || tag === 'TEXTAREA' || tag === 'SELECT';
-    if (e.key === 'Escape') {
-      if ($('edModal').classList.contains('on')) $('edCancel').click();
-      else if ($('cfModal').classList.contains('on')) $('cfCancel').click();
-      else clearLive();
-      e.preventDefault(); return;
-    }
-    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { goLive(); e.preventDefault(); return; }
-    if (typing) return;
-    if (e.key === 'ArrowUp' || e.key === 'Backspace') { navigate(-1); e.preventDefault(); }
-    else if (e.key === 'ArrowDown' || e.key === ' ') { navigate(1); e.preventDefault(); }
-    else if (e.key === 'Enter') { goLive(); e.preventDefault(); }
-  });
-
-  function updateHint() {
-    let h = '';
-    if (activeTab === 0 && P.id) h = 'Suivant : ' + nextVerseText();
-    else if (activeTab === 1 && Sg.units.length) { const n = Sg.units[Sg.idx + 1]; h = n ? 'Suivant : ' + n.lines.join(' / ') : 'Dernière ligne du chant'; }
-    else if (activeTab === 6 && CD.items.length) { const n = CD.items[CD.idx + 1]; h = n ? 'Suivant : ' + n.label : 'Fin du conducteur'; }
-    $('nextHint').textContent = h; $('nextHint').title = h;
-  }
-
-  /* =====================================================================
-     1. PAROLE (BIBLE)
-     ===================================================================== */
-  const B = { list: [], data: {}, fts: null, ftsFor: null };
-  const P = { id: 0, ch: 0, a: 0, b: 0 };
-  const bibleMeta = code => B.list.find(x => x.code === code);
-
-  function renderRecentVerses() {
-    const arr = MCCS.ls.get('mccs.recentVerses', []);
-    const box = $('recentBox'), list = $('recentList');
-    if (!Array.isArray(arr) || !arr.length) { box.style.display = 'none'; return; }
-    box.style.display = '';
-    list.innerHTML = '';
-    arr.forEach(r => {
-      const c = document.createElement('span'); c.className = 'chip';
-      c.textContent = r.ref || 'Verset';
-      c.onclick = () => {
-        if (r.id && r.ch) openPassage(r.id, r.ch, r.a, r.b);
-        else if (r.payload) setPreview(MCCS.clone(r.payload));
-      };
-      list.appendChild(c);
-    });
-  }
-  function loadRecentVerses() { renderRecentVerses(); }
-  function recordRecentVerse(v) {
-    if (!v || !v.ref) return;
-    let arr = MCCS.ls.get('mccs.recentVerses', []);
-    if (!Array.isArray(arr)) arr = [];
-    arr = arr.filter(x => x.ref !== v.ref);
-    arr.unshift({ ref: v.ref, id: P.id, ch: P.ch, a: P.a, b: P.b, payload: MCCS.clone(v) });
-    arr = arr.slice(0, 15);
-    MCCS.ls.set('mccs.recentVerses', arr);
-    MCCS.send({ t: 'recentVerses' }, { recentVerses: arr });
-    renderRecentVerses();
-  }
-
-  async function initBibles() {
-    let list = [];
-    try { const r = await fetch('bibles/index.json', { cache: 'no-store' }); if (r.ok) list = await r.json(); } catch (e) {}
-    try {
-      (await MCCS.idb.all('bibles')).forEach(({ key, value }) => {
-        if (!list.find(x => x.code === key)) list.push({ code: key, abbr: value.abbr, name: value.name, language: value.language, lang: value.lang, file: null });
-      });
-    } catch (e) {}
-    B.list = list;
-    const opt = b => '<option value="' + E(b.code) + '">' + E(b.code + ' - ' + (b.language || b.name)) + '</option>';
-    $('selV1').innerHTML = list.map(opt).join('');
-    $('selV2').innerHTML = list.map(opt).join('');
-    $('noBible').style.display = list.length ? 'none' : 'block';
-    if (list.length) {
-      if (!bibleMeta(S.bibleV1)) S.bibleV1 = list[0].code;
-      if (!bibleMeta(S.bibleV2)) S.bibleV2 = (list[1] || list[0]).code;
-      $('selV1').value = S.bibleV1; $('selV2').value = S.bibleV2;
-    }
-    $('chkDual').checked = !!S.dual; $('rowV2').style.display = S.dual ? '' : 'none';
-  }
-  async function getBible(code) {
-    if (B.data[code] !== undefined) return B.data[code];
-    const m = bibleMeta(code); let d = null;
-    if (m && m.file) { try { const r = await fetch('bibles/' + m.file); if (r.ok) d = await r.json(); } catch (e) {} }
-    if (!d) { try { d = await MCCS.idb.get('bibles', code); } catch (e) {} }
-    return (B.data[code] = d || null);
-  }
-  const maxVerse = (bible, id, ch) => bible && bible.verses[id] && bible.verses[id][ch] ? Math.max(...Object.keys(bible.verses[id][ch]).map(Number)) : 0;
-  const maxChapter = (bible, id) => bible && bible.verses[id] ? Math.max(...Object.keys(bible.verses[id]).map(Number)) : 0;
-
-  $('selV1').onchange = () => { S.bibleV1 = $('selV1').value; saveS(); B.ftsFor = null; if (P.id) openPassage(P.id, P.ch, P.a, P.b); };
-  $('selV2').onchange = () => { S.bibleV2 = $('selV2').value; saveS(); if (P.id) openPassage(P.id, P.ch, P.a, P.b); };
-  $('chkDual').onchange = () => { S.dual = $('chkDual').checked; $('rowV2').style.display = S.dual ? '' : 'none'; saveS(); if (P.id) updateVersePreview(); };
-  $('btnImportBible').onclick = $('btnImportBible2').onclick = () => $('fileBible').click();
-  $('fileBible').onchange = async e => {
-    for (const f of e.target.files) {
-      try {
-        if (/\.bib$/i.test(f.name)) {
-          $('bibMsg').textContent = 'Conversion de ' + f.name + ' en cours…';
-          const buf = await f.arrayBuffer();
-          const r = await fetch('/api/import-bib', { method: 'POST', headers: { 'X-Filename': encodeURIComponent(f.name) }, body: buf });
-          const res = await r.json();
-          if (!r.ok || !res.ok) throw new Error(res.error || 'conversion impossible');
-          $('bibMsg').textContent = f.name + ' convertie (' + res.meta.verseCount + ' versets).';
-        } else {
-          const d = JSON.parse(await f.text());
-          if (!d.verses) throw new Error('format inattendu');
-          const code = d.code || f.name.replace(/\.json$/i, '');
-          await MCCS.idb.put('bibles', code, Object.assign({ abbr: code.slice(0, 3).toUpperCase(), lang: 'fr' }, d));
-          $('bibMsg').textContent = f.name + ' importée.';
-        }
-      } catch (err) { toast('Import impossible (' + f.name + ') : ' + err.message, true); $('bibMsg').textContent = ''; }
-    }
-    e.target.value = ''; B.data = {}; await initBibles();
-  };
-
-  async function openPassage(id, ch, a, b) {
-    const b1 = await getBible(S.bibleV1), ref = bibleRefLabelBase(id, ch);
-    if (!b1 || !b1.verses[id] || !b1.verses[id][ch]) { $('refMsg').textContent = 'Passage introuvable : ' + ref; return false; }
-    const mv = maxVerse(b1, id, ch);
-    a = Math.min(Math.max(a || 1, 1), mv); b = Math.min(Math.max(b || a, a), mv);
-    Object.assign(P, { id, ch, a, b });
-    $('refMsg').textContent = ref + (a === b ? ':' + a : ':' + a + '-' + b) + ' — chargé en aperçu (Entrée = antenne).';
-    await renderChapter();
-    await updateVersePreview();
-    return true;
-  }
-  const bibleRefLabelBase = (id, ch) => BibleRef.bookName(id, 'fr') + ' ' + ch;
-
-  async function renderChapter() {
-    const b1 = await getBible(S.bibleV1), box = $('verseList'), ch = b1.verses[P.id][P.ch];
-    const nums = Object.keys(ch).map(Number).sort((x, y) => x - y);
-    box.innerHTML = '';
-    nums.forEach(n => {
-      const d = document.createElement('div'); d.className = 'it' + (n >= P.a && n <= P.b ? ' sel' : ''); d.dataset.v = n;
-      d.innerHTML = '<span class="n">' + n + '</span><span class="t"></span>'; d.lastChild.textContent = ch[n];
-      d.onclick = ev => { if (ev.shiftKey && P.a) { P.b = Math.max(n, P.a); if (n < P.a) { P.b = P.a; P.a = n; } } else { P.a = P.b = n; } markSel(); updateVersePreview(); };
-      box.appendChild(d);
-    });
-    $('chapTitle').style.display = $('verseList').style.display = $('verseTip').style.display = '';
-    $('chapTitle').textContent = BibleRef.bookName(P.id, 'fr') + ' — chapitre ' + P.ch;
-    markSel(true);
-  }
-  function markSel(scroll) {
-    let first = null;
-    $('verseList').childNodes.forEach(d => { const n = +d.dataset.v, on = n >= P.a && n <= P.b; d.classList.toggle('sel', on); if (on && !first) first = d; });
-    if (scroll && first) first.scrollIntoView({ block: 'nearest' });
-  }
-  function rangeLabel() { return P.ch + ':' + (P.a === P.b ? P.a : P.a + '-' + P.b); }
-
-  async function buildVersePayload() {
-    const codes = [S.bibleV1].concat(S.dual && S.bibleV2 ? [S.bibleV2] : []);
-    const versions = [], names = [];
-    for (const code of codes) {
-      const bi = await getBible(code); if (!bi) continue;
-      const parts = [];
-      for (let n = P.a; n <= P.b; n++) { const t = bi.verses[P.id] && bi.verses[P.id][P.ch] && bi.verses[P.id][P.ch][n]; if (t) parts.push({ n, t }); }
-      if (!parts.length) continue;
-      versions.push({ abbr: bi.abbr || (bibleMeta(code) || {}).abbr || code, parts });
-      const nm = BibleRef.bookName(P.id, bi.lang || (bibleMeta(code) || {}).lang || 'fr');
-      if (!names.includes(nm)) names.push(nm);
-    }
-    if (!versions.length) return null;
-    return { kind: 'verse', ref: names.join(' • ') + ' ' + rangeLabel(), versions };
-  }
-  async function updateVersePreview() {
-    const p = await buildVersePayload();
-    setPreview(p); markSel(true); updateHint();
-  }
-  function nextVerseText() {
-    return BibleRef.bookName(P.id, 'fr') + ' ' + P.ch + ':' + (P.b + 1);
-  }
-  async function stepVerse(dir) {
-    if (!P.id) return;
-    const b1 = await getBible(S.bibleV1); if (!b1) return;
-    let ch = P.ch, v;
-    if (dir > 0) { v = P.b + 1; if (v > maxVerse(b1, P.id, ch)) { if (b1.verses[P.id][ch + 1]) { ch++; v = 1; } else return; } }
-    else { v = P.a - 1; if (v < 1) { if (b1.verses[P.id][ch - 1]) { ch--; v = maxVerse(b1, P.id, ch); } else return; } }
-    await openPassage(P.id, ch, v, v);
-  }
-
-  /* recherche : référence puis plein texte */
-  async function runSearch(q) {
-    q = q.trim(); if (!q) { $('results').style.display = 'none'; return false; }
-    const ref = BibleRef.parseReference(q);
-    if (ref) {
-      $('results').style.display = 'none';
-      return openPassage(ref.id, ref.chapter, ref.v1, ref.v2);
-    }
-    const b1 = await getBible(S.bibleV1); if (!b1) { $('refMsg').textContent = 'Aucune Bible chargée.'; return false; }
-    if (B.ftsFor !== S.bibleV1) {
-      B.fts = [];
-      for (const bk in b1.verses) for (const c in b1.verses[bk]) for (const v in b1.verses[bk][c]) B.fts.push({ b: +bk, c: +c, v: +v, t: b1.verses[bk][c][v], n: norm(b1.verses[bk][c][v]) });
-      B.ftsFor = S.bibleV1;
-    }
-    const toks = norm(q).split(' ').filter(t => t.length > 1);
-    if (!toks.length) return false;
-    const res = B.fts.filter(r => toks.every(t => r.n.includes(t))), shown = res.slice(0, 120);
-    const box = $('results'); box.style.display = ''; box.innerHTML = '';
-    $('refMsg').textContent = res.length + ' verset(s) trouvé(s)' + (res.length > shown.length ? ' (120 premiers)' : '') + ' — cliquez pour charger en aperçu.';
-    shown.forEach(r => {
-      const d = document.createElement('div'); d.className = 'it';
-      d.innerHTML = '<span class="n" style="min-width:90px;text-align:left"></span><span class="t"></span>';
-      d.firstChild.textContent = BibleRef.bookName(r.b, b1.lang || 'fr') + ' ' + r.c + ':' + r.v;
-      d.lastChild.textContent = r.t.length > 130 ? r.t.slice(0, 130) + '…' : r.t;
-      d.onclick = () => openPassage(r.b, r.c, r.v, r.v);
-      box.appendChild(d);
-    });
-    return true;
-  }
-  let lastQuery = '';
-  $('refInput').addEventListener('input', debounce(() => { const q = $('refInput').value; if (q.trim().length >= 2) { lastQuery = q; runSearch(q); } }, 400));
-  $('refInput').addEventListener('keydown', async e => {
-    if (e.key !== 'Enter' || e.ctrlKey) return;
-    e.preventDefault();
-    const q = $('refInput').value;
-    if (q === lastQuery && preview && preview.kind === 'verse') goLive();     // 2ᵉ Entrée = antenne
-    else { lastQuery = q; await runSearch(q); }
-  });
-
-  /* =====================================================================
-     2. LOUANGE (+ ÉDITEUR INTÉGRÉ)
-     ===================================================================== */
-  const Sg = { songs: [], cur: null, units: [], idx: 0, editingId: null };
-  async function syncSongsServer() {
-    MCCS.ls.set('mccs.chants', Sg.songs);
-    MCCS.send({ t: 'chants' }, { chants: Sg.songs });
-  }
-  async function loadSongs(fromSrv) {
-    let list = (await MCCS.idb.all('chants')).map(x => x.value);
-    const srv = MCCS.ls.get('mccs.chants', null);
-    if ((fromSrv || !list.length) && Array.isArray(srv)) {
-      if (fromSrv) await MCCS.idb.clear('chants');
-      for (const c of srv) await MCCS.idb.put('chants', c.id, c);
-      list = srv;
-    }
-    Sg.songs = list.sort((a, b) => a.title.localeCompare(b.title, 'fr'));
-    renderSongs();
-  }
-  const parseStanzas = txt => txt.replace(/\r/g, '').split(/\n\s*\n/).map(s => s.split('\n').map(l => l.trim()).filter(Boolean)).filter(s => s.length);
-  async function readText(file) {
-    const buf = await file.arrayBuffer();
-    try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\uFEFF/, ''); }
-    catch (e) { return new TextDecoder('windows-1252').decode(buf); }
-  }
-  $('btnImportSongs').onclick = () => $('fileSongs').click();
-  $('fileSongs').onchange = async e => {
-    for (const f of e.target.files) {
-      const text = await readText(f), title = f.name.replace(/\.txt$/i, '').trim();
-      await MCCS.idb.put('chants', norm(title), { id: norm(title), title, text, stanzas: parseStanzas(text), key: norm(title + ' ' + text) });
-    }
-    e.target.value = ''; await loadSongs(); await syncSongsServer();
-  };
-  $('btnNewSong').onclick = () => {
-    Sg.editingId = null; $('songEditTitleH').textContent = 'Nouveau chant';
-    $('seTitle').value = ''; $('seText').value = ''; $('songEditBox').style.display = ''; $('seTitle').focus();
-  };
-  $('btnEditSong').onclick = () => {
-    if (!Sg.cur) return;
-    Sg.editingId = Sg.cur.id; $('songEditTitleH').textContent = 'Modifier « ' + Sg.cur.title + ' »';
-    $('seTitle').value = Sg.cur.title; $('seText').value = Sg.cur.text || ''; $('songEditBox').style.display = ''; $('seText').focus();
-  };
-  $('btnCancelSong').onclick = () => { $('songEditBox').style.display = 'none'; };
-  $('btnSaveSong').onclick = async () => {
-    const title = $('seTitle').value.trim(), text = $('seText').value.trim();
-    if (!title || !text) return;
-    const id = norm(title);
-    if (Sg.editingId && Sg.editingId !== id) await MCCS.idb.del('chants', Sg.editingId);
-    await MCCS.idb.put('chants', id, { id, title, text, stanzas: parseStanzas(text), key: norm(title + ' ' + text) });
-    $('songEditBox').style.display = 'none';
-    await loadSongs(); await syncSongsServer(); selectSong(id, 0);
-  };
-  function renderSongs() {
-    const q = norm($('songSearch').value), box = $('songList'); box.innerHTML = '';
-    const list = Sg.songs.filter(s => !q || (s.key || norm(s.title + ' ' + s.text)).includes(q));
-    if (!list.length) box.innerHTML = '<div class="it mut">' + (Sg.songs.length ? 'Aucun résultat' : 'Aucun chant : importez des fichiers .txt (strophes séparées par une ligne vide).') + '</div>';
-    list.forEach(s => {
-      const d = document.createElement('div'); d.className = 'it' + (Sg.cur && Sg.cur.id === s.id ? ' sel' : ''); d.textContent = s.title;
-      d.onclick = () => selectSong(s.id); box.appendChild(d);
-    });
-  }
-  $('songSearch').addEventListener('input', debounce(renderSongs, 150));
-  $('songSearch').addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || e.ctrlKey) return; e.preventDefault();
-    const first = $('songList').querySelector('.it:not(.mut)');
-    if (Sg.cur && preview && preview.kind === 'song' && $('songSearch').dataset.done === $('songSearch').value) goLive();
-    else if (first) { first.click(); $('songSearch').dataset.done = $('songSearch').value; }
-  });
-  function buildUnits() {
-    Sg.units = []; if (!Sg.cur) return;
-    const n = +S.songMode;
-    Sg.cur.stanzas.forEach((lines, si) => {
-      if (!n) Sg.units.push({ lines, si });
-      else for (let i = 0; i < lines.length; i += n) Sg.units.push({ lines: lines.slice(i, i + n), si });
-    });
-  }
-  function selectSong(id, idx) {
-    Sg.cur = Sg.songs.find(s => s.id === id) || null;
-    buildUnits(); Sg.idx = idx || 0; renderSongs(); renderUnits(); pushUnit();
-  }
-  function renderUnits() {
-    const box = $('unitList'); box.innerHTML = '';
-    $('songTitle').textContent = Sg.cur ? Sg.cur.title : 'Aucun chant sélectionné';
-    let last = -1;
-    Sg.units.forEach((u, i) => {
-      const d = document.createElement('div'); d.className = 'it' + (i === Sg.idx ? ' sel' : ''); d.dataset.i = i;
-      d.innerHTML = '<span class="n">' + (u.si !== last ? 'S' + (u.si + 1) : '') + '</span><span class="t"></span>';
-      d.lastChild.textContent = u.lines.join(' / '); last = u.si;
-      d.onclick = () => { Sg.idx = i; markUnits(); pushUnit(); };
-      box.appendChild(d);
-    });
-  }
-  function markUnits() {
-    $('unitList').childNodes.forEach(d => d.classList.toggle('sel', +d.dataset.i === Sg.idx));
-    const cur = $('unitList').querySelector('.sel'); if (cur) cur.scrollIntoView({ block: 'nearest' });
-  }
-  function pushUnit() {
-    const u = Sg.units[Sg.idx];
-    setPreview(u ? { kind: 'song', title: Sg.cur.title, lines: u.lines } : null);
-    updateHint();
-  }
-  function stepUnit(dir) {
-    if (!Sg.units.length) return;
-    const n = Sg.idx + dir; if (n < 0 || n >= Sg.units.length) return;
-    Sg.idx = n; markUnits(); pushUnit();
-  }
-  $('songMode').onchange = () => { S.songMode = $('songMode').value; saveS(); const id = Sg.cur && Sg.cur.id; if (id) selectSong(id); };
-  $('songAlign').onchange = () => { ST.songAlign = $('songAlign').value; saveStyle(); };
-  $('songFont').oninput = () => { ST.songFont = +$('songFont').value; $('songFontV').textContent = ST.songFont; saveStyle(); };
-  $('songGrad').onchange = () => { ST.songGradient = $('songGrad').checked; saveStyle(); };
-  $('btnSongToCd').onclick = () => {
-    if (!Sg.cur || !Sg.units.length) { toast('Sélectionnez d\'abord un chant.', true); return; }
-    Sg.units.forEach((u, idx) => {
-      CD.items.push({
-        id: MCCS.uid(),
-        type: 'song',
-        label: Sg.cur.title + ' (' + (idx + 1) + '/' + Sg.units.length + ') — ' + u.lines[0].slice(0, 32),
-        payload: { kind: 'song', title: Sg.cur.title, lines: u.lines }
-      });
-    });
-    saveCd(); renderCd(); toast(Sg.units.length + ' blocs de « ' + Sg.cur.title + ' » ajoutés au conducteur.');
-  };
-  $('btnDelSong').onclick = async () => { if (Sg.cur && await askConfirm('Supprimer le chant', 'Supprimer le chant « ' + Sg.cur.title + ' » ?')) { await MCCS.idb.del('chants', Sg.cur.id); Sg.cur = null; Sg.units = []; renderUnits(); await loadSongs(); await syncSongsServer(); } };
-  $('btnDelAllSongs').onclick = async () => { if (Sg.songs.length && await askConfirm('Vider le recueil', 'Supprimer TOUS les chants (' + Sg.songs.length + ') ?')) { await MCCS.idb.clear('chants'); Sg.cur = null; Sg.units = []; renderUnits(); await loadSongs(); await syncSongsServer(); } };
-
-  /* =====================================================================
-     3. ORATEUR & BANDEAUX
-     ===================================================================== */
-  const PRESETS = [
-    ['bienvenue', 'Bienvenue'], ['orateur', 'Orateur du jour'], ['louange', 'Louange'],
-    ['priere', 'Prière'], ['dimes', 'Dîmes & Offrandes'], ['annonces', 'Annonces']];
-  let speakers = [], curSpeaker = MCCS.ls.get('mccs.speaker', null);
-
-  async function syncSpeakersServer() { MCCS.ls.set('mccs.intervenants', speakers); MCCS.send({ t: 'intervenants' }, { intervenants: speakers }); }
-  async function loadSpeakers(fromSrv) {
-    let list = (await MCCS.idb.all('intervenants')).map(x => x.value);
-    const srv = MCCS.ls.get('mccs.intervenants', null);
-    if ((fromSrv || !list.length) && Array.isArray(srv)) {
-      if (fromSrv) await MCCS.idb.clear('intervenants');
-      for (const x of srv) await MCCS.idb.put('intervenants', x.id, x);
-      list = srv;
-    }
-    speakers = list.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
-    renderSpeakers();
-  }
-  const fullName = s => (s.title ? s.title + ' ' : '') + s.name;
-  function renderSpeakers() {
-    const box = $('speakers'); box.innerHTML = '';
-    if (!speakers.length) box.innerHTML = '<div class="mut">Aucun intervenant enregistré.</div>';
-    speakers.forEach(s => {
-      const c = document.createElement('span'); c.className = 'chip' + (curSpeaker === s.id ? ' sel' : '');
-      c.innerHTML = '<span></span><i title="Retirer">✕</i>'; c.firstChild.textContent = fullName(s);
-      c.onclick = ev => {
-        if (ev.target.tagName === 'I') { MCCS.idb.del('intervenants', s.id).then(async () => { await loadSpeakers(); await syncSpeakersServer(); }); if (curSpeaker === s.id) curSpeaker = null; return; }
-        curSpeaker = s.id; MCCS.ls.set('mccs.speaker', curSpeaker); renderSpeakers();
-        S.presets.orateur.title = fullName(s); saveS(); renderPresets(); previewPreset('orateur');   // 1 clic : bascule d'orateur en aperçu
-      };
-      box.appendChild(c);
-    });
-  }
-  $('btnAddSpeaker').onclick = async () => {
-    const name = $('spName').value.trim(); if (!name) return;
-    const s = { id: MCCS.uid(), title: $('spTitle').value, name };
-    await MCCS.idb.put('intervenants', s.id, s); $('spName').value = ''; await loadSpeakers(); await syncSpeakersServer();
-  };
-  $('spName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('btnAddSpeaker').click(); } });
-  $('spRole').onchange = () => { S.presets.orateur.pill = S.speakerRole = $('spRole').value; saveS(); renderPresets(); };
-  $('lgMode').onchange = () => { ST.logoMode = $('lgMode').value; saveStyle(); };
-  $('lgHide').onchange = () => { ST.autoHide = +$('lgHide').value; saveStyle(); };
-  $('donation').oninput = () => { S.donation = $('donation').value; S.presets.dimes.sub = S.donation; saveS(); renderPresets(); };
-  $('donationUrl').oninput = () => { S.donationUrl = $('donationUrl').value.trim(); saveS(); };
-  $('chkDonationQr').onchange = () => { S.donationQr = $('chkDonationQr').checked; saveS(); };
-  $('syncTheme').onchange = () => { S.syncTheme = $('syncTheme').checked; saveS(); syncAutoPresets(); renderPresets(); };
-
-  /** Prochain créneau du programme (à partir de maintenant). */
-  function nextSlot() {
-    const names = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'], now = new Date();
-    let best = null;
-    (PG.days || []).forEach(d => {
-      const di = names.indexOf(norm(d.day)); if (di < 0) return;
-      const m = /(\d{1,2})\s*h\s*(\d{2})?/i.exec(d.time || ''); const hh = m ? +m[1] : 0, mm = m && m[2] ? +m[2] : 0;
-      const t = new Date(now); t.setHours(hh, mm, 0, 0);
-      t.setDate(t.getDate() + ((di - now.getDay() + 7) % 7)); if (t < now) t.setDate(t.getDate() + 7);
-      if (!best || t < best.t) best = { t, d };
-    });
-    return best ? [best.d.day, best.d.title, best.d.time].filter(Boolean).join(' • ') : '';
-  }
-  function syncAutoPresets() {
-    if (S.syncTheme) S.presets.louange.sub = PG.theme || '';
-    S.presets.annonces.sub = nextSlot();
-    S.presets.dimes.sub = S.donation;
-  }
-  function renderPresets() {
-    const box = $('presets'); box.innerHTML = '';
-    PRESETS.forEach(([k, label], i) => {
-      const p = S.presets[k], d = document.createElement('div'); d.className = 'card';
-      d.innerHTML = '<h5>' + (i + 1) + '. ' + E(label) + '</h5>' +
-        '<input data-f="pill" placeholder="Pilule (étiquette)"><input data-f="title" placeholder="Titre / nom" style="margin-top:3px"><input data-f="sub" placeholder="Sous-titre" style="margin-top:3px">' +
-        '<div class="row"><button class="pri" data-a="prev">👁 Aperçu</button><button class="go" data-a="live">▶ Afficher</button></div>';
-      d.querySelectorAll('input').forEach(inp => {
-        inp.value = p[inp.dataset.f] || '';
-        inp.oninput = () => {
-          const f = inp.dataset.f;
-          p[f] = inp.value; saveS();
-          if (preview && preview.kind === 'lower' && preview.presetKey === k) {
-            preview[f] = inp.value; MCCS.send({ t: 'update', target: 'preview', payload: preview }); refreshInfo();
-          }
-          if (live && live.kind === 'lower' && live.presetKey === k) {
-            live[f] = inp.value;
-            const saved = MCCS.ls.get('mccs.live', null);
-            MCCS.ls.set('mccs.live', { payload: live, at: (saved && saved.at) || Date.now() });
-            MCCS.send({ t: 'update', target: 'live', payload: live }); refreshInfo();
-          }
-        };
-      });
-      d.querySelector('[data-a=prev]').onclick = () => previewPreset(k);
-      d.querySelector('[data-a=live]').onclick = () => { previewPreset(k); goLive(); };
-      box.appendChild(d);
-    });
-  }
-  function previewPreset(k) {
-    const p = S.presets[k];
-    setPreview({
-      kind: 'lower', presetKey: k, pill: p.pill, title: p.title, sub: p.sub,
-      qr: (k === 'dimes' && S.donationQr && S.donationUrl) ? S.donationUrl : '',
-      logo: ST.logoMode, autoHide: ST.autoHide
-    });
-  }
-
-  /* ---------- Visuels PNG (badges & filigrane coin) ---------- */
-  let visuels = [], selVis = null, visGen = 0;
-  async function loadVisuels() {
-    let base = [];
-    try { const r = await fetch('visuels/index.json', { cache: 'no-store' }); if (r.ok) base = await r.json(); } catch (e) {}
-    let custom = [], byId = new Set();
-    if (location.protocol.startsWith('http')) {
-      try {
-        const r = await fetch('/api/visuels', { cache: 'no-store' });
-        if (r.ok) { custom = await r.json(); custom.forEach(x => byId.add(x.id)); }
-      } catch (e) {}
-    }
-    try {
-      (await MCCS.idb.all('visuels')).forEach(x => {
-        if (!byId.has(x.key)) custom.push({ id: x.key, label: x.value.label || x.key, role: 'badge', custom: true });
-      });
-    } catch (e) {}
-    visuels = base.concat(custom);
-    const sel = $('selCorner'), savedCorner = MCCS.ls.get('mccs.corner', null), pref = MCCS.ls.get('mccs.cornerId', null);
-    sel.innerHTML = visuels.map(v => '<option value="' + E(v.id) + '">' + E(v.label) + '</option>').join('');
-    const def = (savedCorner && savedCorner.id) || pref || (visuels.find(v => v.role === 'corner') || visuels[0] || {}).id;
-    if (def && visuels.some(v => v.id === def)) sel.value = def;
-    $('chkCorner').checked = !!savedCorner;
-    renderVisuels();
-  }
-  async function renderVisuels() {
-    const gen = ++visGen, box = $('visGrid');
-    const items = await Promise.all(visuels.map(async v => ({ v, url: await MCCS.visuelURL(v) })));
-    if (gen !== visGen) return;
-    box.innerHTML = '';
-    for (const { v, url } of items) {
-      if (!url) continue;
-      const d = document.createElement('div'); d.className = 'vis' + (selVis === v.id ? ' sel' : '');
-      d.innerHTML = '<img alt=""><div class="cap"></div>' + (v.custom ? '<button class="del" title="Supprimer">✕</button>' : '');
-      d.querySelector('img').src = url;
-      d.querySelector('.cap').textContent = v.label; d.title = v.label;
-      d.onclick = async ev => {
-        if (ev.target.classList.contains('del')) {
-          if (v.customFile && location.protocol.startsWith('http')) {
-            try { await fetch('/api/visuel/' + encodeURIComponent(v.id), { method: 'DELETE' }); } catch (e) {}
-          } else { await MCCS.idb.del('visuels', v.id); }
-          await loadVisuels();
-          return;
-        }
-        selVis = v.id;
-        box.querySelectorAll('.vis').forEach(x => x.classList.remove('sel')); d.classList.add('sel');
-        setPreview({ kind: 'sticker', id: v.id, file: v.file || null, customFile: v.customFile || null, label: v.label, autoHide: +$('visHide').value });
-      };
-      box.appendChild(d);
-    }
-  }
-  function pushCorner() {
-    const on = $('chkCorner').checked, id = $('selCorner').value;
-    MCCS.ls.set('mccs.cornerId', id);
-    const item = on ? visuels.find(v => v.id === id) : null;
-    const payload = item ? { id: item.id, file: item.file || null, customFile: item.customFile || null, label: item.label } : null;
-    MCCS.ls.set('mccs.corner', payload);
-    MCCS.send({ t: 'corner', payload }, { corner: payload });
-  }
-  $('chkCorner').onchange = pushCorner;
-  $('selCorner').onchange = () => { if ($('chkCorner').checked) pushCorner(); else MCCS.ls.set('mccs.cornerId', $('selCorner').value); };
-  $('btnImportVis').onclick = () => $('fileVis').click();
-  $('fileVis').onchange = async e => {
-    for (const f of e.target.files) {
-      if (location.protocol.startsWith('http')) {
-        try {
-          const r = await fetch('/api/visuel', { method: 'POST', headers: { 'X-Filename': encodeURIComponent(f.name) }, body: f });
-          if (r.ok) continue;
-        } catch (err) {}
-      }
-      const id = 'v_' + MCCS.uid(), label = f.name.replace(/\.[^.]+$/, '');
-      await MCCS.idb.put('visuels', id, { label, blob: f });
-    }
-    e.target.value = ''; await loadVisuels(); toast('Visuel(s) importé(s) et partagé(s) avec OBS.');
-  };
-
-  /* =====================================================================
-     4. PROGRAMME LIVE
-     ===================================================================== */
-  function refreshBrand() {
-    const org = PG.orgLines && PG.orgLines[0] ? PG.orgLines[0].trim() : '';
-    const custom = org && org.toUpperCase() !== 'VOTRE ÉGLISE';
-    $('brandTitle').textContent = custom ? (org.toUpperCase() + ' — BROADCAST PRO') : 'BROADCAST PRO — RÉGIE CULTE';
-    document.title = (custom ? org + ' — ' : '') + 'Broadcast Pro — Régie Culte';
-  }
-  const pushPG = () => { MCCS.ls.set('mccs.programme', PG); MCCS.send({ t: 'programme', data: PG }, { programme: PG }); syncAutoPresets(); renderPresets(); refreshBrand(); };
-  function bindPG(id, get, set) { const el = $(id); el.value = get(); el.oninput = () => { set(el.value); pushPG(); }; }
-  function renderDays() {
-    const box = $('pgDays'); box.innerHTML = '';
-    PG.days.forEach((d, i) => {
-      const r = document.createElement('div'); r.className = 'dayrow';
-      r.innerHTML = '<input data-f="day" placeholder="Jour"><input data-f="title" placeholder="Événement"><input data-f="time" placeholder="Horaire">' +
-        '<div class="ctl"><button class="sm" data-a="up">↑</button><button class="sm" data-a="dn">↓</button><button class="sm stop" data-a="rm">✕</button></div>';
-      r.querySelectorAll('input').forEach(inp => { inp.value = d[inp.dataset.f] || ''; inp.oninput = () => { d[inp.dataset.f] = inp.value; pushPG(); }; });
-      r.querySelector('[data-a=up]').onclick = () => { if (i > 0) { [PG.days[i - 1], PG.days[i]] = [PG.days[i], PG.days[i - 1]]; pushPG(); renderDays(); } };
-      r.querySelector('[data-a=dn]').onclick = () => { if (i < PG.days.length - 1) { [PG.days[i + 1], PG.days[i]] = [PG.days[i], PG.days[i + 1]]; pushPG(); renderDays(); } };
-      r.querySelector('[data-a=rm]').onclick = () => { PG.days.splice(i, 1); pushPG(); renderDays(); };
-      box.appendChild(r);
-    });
-  }
-  $('pgAdd').onclick = () => { PG.days.push({ id: MCCS.uid(), day: 'JOUR', title: 'ÉVÉNEMENT', time: '' }); pushPG(); renderDays(); };
-  $('pgReset').onclick = async () => { if (await askConfirm('Réinitialiser le programme', 'Rétablir le programme d\'origine ?')) { PG = MCCS.clone(MCCS.DEFAULT_PROGRAMME); initPG(); pushPG(); } };
-  function initPG() {
-    [0, 1, 2].forEach(i => bindPG('pgOrg' + i, () => PG.orgLines[i] || '', v => { PG.orgLines[i] = v; }));
-    bindPG('pgTitle', () => PG.title, v => PG.title = v);
-    bindPG('pgTheme', () => PG.theme, v => PG.theme = v);
-    bindPG('pgAddress', () => PG.address, v => PG.address = v);
-    renderDays();
-    refreshBrand();
-  }
-  $('pgPng').onclick = async () => {
-    $('pgMsg').textContent = 'Génération du PNG…';
-    const progUrl = location.origin + '/programme.html';
-    try {
-      const fr = document.querySelector('#progFrame iframe').contentWindow;
-      const blob = await fr.exportProgrammeBlob();
-      const url = URL.createObjectURL(blob), a = document.createElement('a');
-      const slug = (PG.orgLines && PG.orgLines[0] ? PG.orgLines[0] : 'eglise').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-      a.href = url; a.download = 'programme-de-la-semaine-' + (slug || 'eglise') + '.png'; document.body.appendChild(a); a.click(); a.remove();
-      let copied = false;
-      try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch (e) {}
-      $('pgMsg').textContent = 'PNG 1920×1080 généré' + (copied ? ' (copié aussi dans le presse-papiers)' : '') + '. Si OBS ne propose pas de téléchargement, ouvrez ' + progUrl + ' dans votre navigateur (bouton « Exporter en PNG »).';
-    } catch (e) { $('pgMsg').textContent = 'Export impossible ici (' + e.message + '). Ouvrez ' + progUrl + ' dans votre navigateur et utilisez « Exporter en PNG ».'; }
-  };
-
-  /* =====================================================================
-     5. STYLE & MICRO
-     ===================================================================== */
-  function initStyleUI() {
-    $('vFont').value = ST.verseFont; $('vFontV').textContent = ST.verseFont;
-    $('vFont').oninput = () => { ST.verseFont = +$('vFont').value; $('vFontV').textContent = ST.verseFont; saveStyle(); };
-    const bindSel = (id, key) => { $(id).value = ST[key]; $(id).onchange = () => { ST[key] = $(id).value; saveStyle(); }; };
-    const bindChk = (id, key) => { $(id).checked = !!ST[key]; $(id).onchange = () => { ST[key] = $(id).checked; saveStyle(); }; };
-    bindSel('vAlign', 'verseAlign'); bindSel('vRef', 'refColor');
-    bindChk('vTags', 'showTags'); bindChk('vNums', 'showVerseNumbers'); bindChk('vGrad', 'verseGradient');
-    $('songFont').value = ST.songFont; $('songFontV').textContent = ST.songFont; $('songAlign').value = ST.songAlign; $('songGrad').checked = !!ST.songGradient;
-    $('lgMode').value = ST.logoMode; $('lgHide').value = String(ST.autoHide);
-    $('songMode').value = S.songMode = S.songMode || '2';
-    $('vFontFamily').value = ST.fontFamily || 'condensed';
-    $('vOverlayPos').value = ST.overlayPos || 'bottom';
-    $('vAnimStyle').value = ST.animStyle || 'slide';
-    const op = ST.cardOpacity != null ? ST.cardOpacity : 96;
-    $('vCardOp').value = op; $('vOpV').textContent = op;
-    bindSel('vFontFamily', 'fontFamily'); bindSel('vOverlayPos', 'overlayPos'); bindSel('vAnimStyle', 'animStyle');
-    $('vCardOp').oninput = () => { ST.cardOpacity = +$('vCardOp').value; $('vOpV').textContent = ST.cardOpacity; saveStyle(); };
-  }
-  const SLOTS = [['fow', 'Logo gauche (ex. FOW)'], ['mccs', 'Logo droite (ex. MCCS)'], ['icon1', 'Petite icône 1'], ['icon2', 'Petite icône 2'], ['icon3', 'Petite icône 3'], ['bg', 'Image de fond']];
-  let logoTarget = null;
-  async function renderLogoSlots() {
-    const box = $('logoSlots'); box.innerHTML = '';
-    for (const [k, label] of SLOTS) {
-      const url = await MCCS.logoURL(k), r = document.createElement('div'); r.className = 'logo-slot';
-      r.innerHTML = '<img alt="">' + '<span>' + E(label) + '</span><button class="sm pri" data-a="imp">Importer</button><button class="sm" data-a="rm">Retirer</button>';
-      if (url) r.querySelector('img').src = url; else r.querySelector('img').style.visibility = 'hidden';
-      r.querySelector('[data-a=imp]').onclick = () => { logoTarget = k; $('fileLogo').click(); };
-      r.querySelector('[data-a=rm]').onclick = async () => { await MCCS.saveLogo(k, null); renderLogoSlots(); };
-      box.appendChild(r);
-    }
-  }
-  $('fileLogo').onchange = async e => {
-    const f = e.target.files[0]; if (f && logoTarget) { await MCCS.saveLogo(logoTarget, f); renderLogoSlots(); }
-    e.target.value = '';
-  };
-
-  /* ---------- Sous-onglets Style & Église + Onboarding client ---------- */
-  $('subtabs').querySelectorAll('button').forEach(b => b.onclick = () => {
-    const id = +b.dataset.st;
-    $('subtabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-    document.querySelectorAll('.subpane').forEach((p, k) => p.classList.toggle('on', k === id));
-  });
-  function openOnboarding() {
-    $('obOrg0').value = PG.orgLines[0] === 'VOTRE ÉGLISE' ? '' : (PG.orgLines[0] || '');
-    $('obOrg1').value = PG.orgLines[1] || '';
-    $('obOrg2').value = PG.orgLines[2] || '';
-    $('obAddr').value = PG.address === 'ADRESSE DE VOTRE ÉGLISE' ? '' : (PG.address || '');
-    $('obTheme').innerHTML = Object.entries(MCCS.THEME_PRESETS).map(([k, v]) => '<option value="' + k + '">' + E(v.label) + '</option>').join('');
-    $('obTheme').value = ST.themeId && MCCS.THEME_PRESETS[ST.themeId] ? ST.themeId : 'mccs';
-    $('obModal').classList.add('on');
-  }
-  $('btnOpenOb').onclick = openOnboarding;
-  $('obSkip').onclick = () => { MCCS.ls.set('mccs.onboarded', true); MCCS.send({ t: 'onboarded' }, { onboarded: true }); $('obModal').classList.remove('on'); };
-  $('obSave').onclick = () => {
-    const o0 = $('obOrg0').value.trim() || 'VOTRE ÉGLISE', o1 = $('obOrg1').value.trim(), o2 = $('obOrg2').value.trim(), ad = $('obAddr').value.trim();
-    PG.orgLines = [o0, o1, o2];
-    if (ad) PG.address = ad;
-    S.presets.bienvenue.title = o0.toUpperCase();
-    S.presets.bienvenue.sub = [o2, ad].filter(Boolean).join(' • ');
-    S.presets.louange.title = 'GROUPE DE LOUANGE ' + o0.toUpperCase();
-    const tid = $('obTheme').value, tp = MCCS.THEME_PRESETS[tid];
-    if (tp) { ST.themeId = tid; ST.theme = { nuit: tp.nuit, roi1: tp.roi1, roi2: tp.roi2, indigo: tp.indigo, or: tp.or, orDeg: tp.orDeg, blanc: tp.blanc }; }
-    MCCS.ls.set('mccs.onboarded', true);
-    saveS(); saveStyle(); pushPG(); initPG(); initThemeUI();
-    MCCS.send({ t: 'onboarded' }, { onboarded: true });
-    $('obModal').classList.remove('on');
-  };
-
-  /* ---------- Thème & Marque Blanche ---------- */
-  function initThemeUI() {
-    const sel = $('selTheme');
-    sel.innerHTML = Object.entries(MCCS.THEME_PRESETS).map(([k, v]) => '<option value="' + k + '">' + E(v.label) + '</option>').join('') + '<option value="custom">Personnalisé</option>';
-    const syncPickers = () => {
-      const th = ST.theme || MCCS.PALETTE;
-      sel.value = ST.themeId || 'mccs';
-      ['nuit', 'roi1', 'roi2', 'indigo', 'or', 'blanc'].forEach(k => { $('th_' + k).value = th[k] || MCCS.PALETTE[k]; });
-    };
-    syncPickers();
-    sel.onchange = () => {
-      const p = MCCS.THEME_PRESETS[sel.value];
-      ST.themeId = sel.value;
-      if (p) { ST.theme = { nuit: p.nuit, roi1: p.roi1, roi2: p.roi2, indigo: p.indigo, or: p.or, orDeg: p.orDeg, blanc: p.blanc }; syncPickers(); }
-      saveStyle();
-    };
-    ['nuit', 'roi1', 'roi2', 'indigo', 'or', 'blanc'].forEach(k => {
-      $('th_' + k).oninput = () => {
-        ST.themeId = 'custom'; sel.value = 'custom';
-        ST.theme = Object.assign({}, ST.theme || MCCS.PALETTE, { [k]: $('th_' + k).value });
-        if (k === 'or') ST.theme.orDeg = $('th_or').value;
-        saveStyle();
-      };
-    });
-    $('btnThemeReset').onclick = () => { ST.themeId = 'mccs'; ST.theme = Object.assign({}, MCCS.PALETTE); syncPickers(); saveStyle(); };
-  }
-
-  /* ---------- Multi-Sièges & Pack Église (Export / Import complet v2) ---------- */
-  function renderSites() {
-    const sites = MCCS.ls.get('mccs.sites', {});
-    const sel = $('siteSel'), keys = Object.keys(sites).sort((a, b) => a.localeCompare(b, 'fr'));
-    sel.innerHTML = keys.length
-      ? keys.map(k => '<option value="' + E(k) + '">' + E(k) + '</option>').join('')
-      : '<option value="">(aucun siège enregistré)</option>';
-  }
-  $('btnSiteSave').onclick = async () => {
-    const defName = (PG.orgLines && PG.orgLines[2]) || (PG.orgLines && PG.orgLines[0]) || 'Nouveau Siège';
-    const name = await askInput('Enregistrer ce Siège', defName);
-    if (!name || !name.trim()) return;
-    const key = name.trim();
-    const logos = {};
-    for (const k of MCCS.LOGO_KEYS) {
-      const url = await MCCS.logoURL(k, { dataURL: true });
-      if (url && url.startsWith('data:') && !url.startsWith('data:image/svg+xml')) logos[k] = url;
-    }
-    const sites = MCCS.ls.get('mccs.sites', {});
-    sites[key] = {
-      style: MCCS.clone(ST), programme: MCCS.clone(PG), settings: MCCS.clone(S),
-      logos, corner: MCCS.ls.get('mccs.corner', null), sermon: MCCS.ls.get('mccs.sermon', null)
-    };
-    MCCS.ls.set('mccs.sites', sites);
-    MCCS.send({ t: 'sites' }, { sites });
-    renderSites(); $('siteSel').value = key;
-    toast('Siège « ' + key + ' » enregistré.');
-  };
-  $('btnSiteLoad').onclick = async () => {
-    const key = $('siteSel').value, sites = MCCS.ls.get('mccs.sites', {}), p = sites[key];
-    if (!p) { toast('Enregistrez d\'abord un siège.', true); return; }
-    if (p.style) { ST = Object.assign({}, MCCS.DEFAULT_STYLE, p.style); MCCS.ls.set('mccs.style', ST); }
-    if (p.programme) { PG = Object.assign({}, MCCS.DEFAULT_PROGRAMME, p.programme); MCCS.ls.set('mccs.programme', PG); }
-    if (p.settings) { S = Object.assign({}, MCCS.DEFAULT_SETTINGS, p.settings); saveS(); }
-    if (p.logos) {
-      for (const k of MCCS.LOGO_KEYS) await MCCS.saveLogo(k, null);
-      for (const [k, dataUrl] of Object.entries(p.logos)) { const blob = await (await fetch(dataUrl)).blob(); await MCCS.saveLogo(k, blob); }
-    }
-    if ('corner' in p) { MCCS.ls.set('mccs.corner', p.corner); MCCS.send({ t: 'corner', payload: p.corner }, { corner: p.corner }); }
-    if (p.sermon) { MCCS.ls.set('mccs.sermon', p.sermon); MCCS.send({ t: 'sermon' }, { sermon: p.sermon }); loadSermonUI(); }
-    MCCS.send({ t: 'style' }, { style: ST }); MCCS.send({ t: 'programme', data: PG }, { programme: PG });
-    initStyleUI(); initThemeUI(); initPG(); syncAutoPresets(); renderPresets(); await renderLogoSlots(); await loadVisuels();
-    toast('Siège « ' + key + ' » activé.');
-  };
-  $('btnSiteDel').onclick = async () => {
-    const key = $('siteSel').value; if (!key) return;
-    if (await askConfirm('Supprimer ce siège', 'Retirer « ' + key + ' » des sièges enregistrés ?')) {
-      const sites = MCCS.ls.get('mccs.sites', {}); delete sites[key]; MCCS.ls.set('mccs.sites', sites); MCCS.send({ t: 'sites' }, { sites }); renderSites();
-    }
-  };
-
-  $('btnProfExport').onclick = async () => {
-    const logos = {};
-    for (const k of MCCS.LOGO_KEYS) {
-      const url = await MCCS.logoURL(k, { dataURL: true });
-      if (url && url.startsWith('data:') && !url.startsWith('data:image/svg+xml')) logos[k] = url;
-    }
-    const chants = (await MCCS.idb.all('chants')).map(x => x.value);
-    const intervenants = (await MCCS.idb.all('intervenants')).map(x => x.value);
-    const customVisuels = [];
-    for (const v of visuels.filter(x => x.custom)) {
-      const u = await MCCS.visuelURL(v); if (!u) continue;
-      try { customVisuels.push({ label: v.label, name: (v.customFile || v.label + '.png'), dataUrl: await MCCS.blobToDataURL(await (await fetch(u)).blob()) }); } catch (e) {}
-    }
-    const pack = {
-      format: 'mccs-broadcast-profile-v2', exportedAt: new Date().toISOString(),
-      style: ST, programme: PG, settings: S, logos, chants, intervenants,
-      conducteur: CD.items, sermon: MCCS.ls.get('mccs.sermon', null), corner: MCCS.ls.get('mccs.corner', null), customVisuels
-    };
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' }));
-    a.download = 'pack-siege-' + (PG.orgLines[0] || 'eglise').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.json';
-    document.body.appendChild(a); a.click(); a.remove();
-    $('profMsg').textContent = 'Pack Siège exporté (' + chants.length + ' chants, ' + intervenants.length + ' intervenants, ' + Object.keys(logos).length + ' logos, ' + customVisuels.length + ' visuels).';
-  };
-  $('btnProfImport').onclick = () => $('fileProfile').click();
-  $('fileProfile').onchange = async e => {
-    const f = e.target.files[0]; if (!f) return;
-    try {
-      const p = JSON.parse(await f.text());
-      if (p.format !== 'mccs-broadcast-profile-v1' && p.format !== 'mccs-broadcast-profile-v2') throw new Error('fichier de profil non reconnu');
-      const siteLabel = (p.programme && p.programme.orgLines && p.programme.orgLines[0]) || f.name;
-      if (!await askConfirm('Importer ce Pack Siège ?', 'Remplacer le thème, le programme, les logos, chants et intervenants actuels par « ' + siteLabel + ' » ?')) { e.target.value = ''; return; }
-      if (p.style) { ST = Object.assign({}, MCCS.DEFAULT_STYLE, p.style); MCCS.ls.set('mccs.style', ST); }
-      if (p.programme) { PG = Object.assign({}, MCCS.DEFAULT_PROGRAMME, p.programme); MCCS.ls.set('mccs.programme', PG); }
-      if (p.settings) { S = Object.assign({}, MCCS.DEFAULT_SETTINGS, p.settings); saveS(); }
-      if (p.logos) {
-        for (const k of MCCS.LOGO_KEYS) await MCCS.saveLogo(k, null);
-        for (const [k, dataUrl] of Object.entries(p.logos)) { const blob = await (await fetch(dataUrl)).blob(); await MCCS.saveLogo(k, blob); }
-      }
-      if (Array.isArray(p.chants)) { await MCCS.idb.clear('chants'); for (const c of p.chants) await MCCS.idb.put('chants', c.id, c); }
-      if (Array.isArray(p.intervenants)) { await MCCS.idb.clear('intervenants'); for (const sp of p.intervenants) await MCCS.idb.put('intervenants', sp.id, sp); }
-      if (Array.isArray(p.conducteur)) { CD.items = p.conducteur; saveCd(); renderCd(); }
-      if (p.sermon) { MCCS.ls.set('mccs.sermon', p.sermon); MCCS.send({ t: 'sermon' }, { sermon: p.sermon }); loadSermonUI(); }
-      if ('corner' in p) { MCCS.ls.set('mccs.corner', p.corner); MCCS.send({ t: 'corner', payload: p.corner }, { corner: p.corner }); }
-      if (Array.isArray(p.customVisuels)) {
-        for (const cv of p.customVisuels) {
-          const blob = await (await fetch(cv.dataUrl)).blob();
-          if (location.protocol.startsWith('http')) await fetch('/api/visuel', { method: 'POST', headers: { 'X-Filename': encodeURIComponent(cv.name || 'visuel.png') }, body: blob });
-          else await MCCS.idb.put('visuels', 'v_' + MCCS.uid(), { label: cv.label, blob });
-        }
-      }
-      MCCS.send({ t: 'style' }, { style: ST }); MCCS.send({ t: 'programme', data: PG }, { programme: PG });
-      initStyleUI(); initThemeUI(); initPG(); syncAutoPresets(); renderPresets(); await loadSongs(); await syncSongsServer(); await loadSpeakers(); await syncSpeakersServer(); await renderLogoSlots(); await loadVisuels();
-      $('profMsg').textContent = 'Pack Siège importé avec succès.';
-      toast('Pack Siège importé.');
-    } catch (err) { toast('Import du profil impossible : ' + err.message, true); }
-    e.target.value = '';
-  };
-
-  /* ---------- Assistant OBS Studio ---------- */
-  $('btnObsScan').onclick = async () => {
-    try {
-      const d = await (await fetch('/api/obs-scan', { cache: 'no-store' })).json();
-      if (!d.exists) { $('obsMsg').textContent = 'Dossier OBS introuvable (' + d.dir + ').'; return; }
-      $('obsMsg').textContent = d.collections.length + ' collection(s) trouvée(s) : ' +
-        d.collections.map(c => c.name + ' (' + c.scenes + ' scènes)').join(', ') +
-        (d.obsRunning ? ' — ⚠ Fermez OBS avant d\'installer.' : ' — OBS fermé, prêt à installer.');
-    } catch (e) { $('obsMsg').textContent = 'Assistant OBS disponible avec le serveur local.'; }
-  };
-  $('btnObsInstall').onclick = async () => {
-    try {
-      const d = await (await fetch('/api/obs-install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'both' }) })).json();
-      $('obsMsg').textContent = 'Installé dans OBS : ' + d.installed.join(', ') + (d.obsRunning ? ' (redémarrez OBS pour les voir dans Collection de scènes).' : ' (ouvrez OBS > Collection de scènes).');
-    } catch (e) { $('obsMsg').textContent = 'Erreur installation OBS : ' + e.message; }
-  };
-  document.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => {
-    const u = location.origin + '/' + b.dataset.cp;
-    try { await navigator.clipboard.writeText(u); $('obsMsg').textContent = 'Copié : ' + u; toast('URL copiée : ' + u); }
-    catch (e) { $('obsMsg').textContent = 'URL : ' + u; toast('URL affichée ci-dessus.'); }
-  });
-
-  /* ---------- État Open Source gratuit ---------- */
-  function renderLicence(d) {
-    const pill = $('licPill');
-    $('licMid').textContent = (d && d.machineId) || '—';
-    pill.textContent = 'GRATUIT • MIT';
-    pill.className = 'badge ok';
-    $('licStatusTxt').textContent = 'ACTIF — Édition Gratuite & Open Source (Licence MIT)';
-    if ($('licModal')) $('licModal').classList.remove('on');
-  }
-  async function loadLicence() {
-    try { const r = await fetch('/api/licence', { cache: 'no-store' }); if (r.ok) renderLicence(await r.json()); } catch (e) { renderLicence({}); }
-  }
-  $('licPill').onclick = () => { showTab(4); document.querySelector('#subtabs button[data-st="4"]').click(); };
-
-  /* ---------------------------------------------------------------------
-     Reconnaissance vocale 100 % hors ligne (Whisper tiny + repli pont Python)
-     --------------------------------------------------------------------- */
-  const V = { stream: null, ctx: null, proc: null, listening: false, seg: [], prev: null, speaking: false, silent: 0, noise: 0.004,
-    busy: false, queue: null, level: 0, transcriber: null, loading: false, mode: 'local', ws: null, bridgeDevices: [], retry: null, rate: 16000 };
-  const LIB_URLS = ['./vendor/transformers.min.js', 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3'];
-  const HALLU = /sous-titr|merci d'avoir regard|amara\.org|abonnez-vous|thanks for watching/i;
-  const vlog = txt => { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString('fr-FR') + '  ' + txt; const b = $('voiceLog'); b.prepend(d); while (b.childNodes.length > 40) b.lastChild.remove(); };
-  const setModelBadge = (txt, cls) => { const b = $('modelBadge'); b.textContent = txt; b.className = 'fix badge ' + (cls || ''); };
-
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});   // cache hors ligne de la bibliothèque
-
-  async function loadModel() {
-    if (V.transcriber || V.loading) return V.transcriber;
-    V.loading = true; setModelBadge('chargement…'); $('modelProg').style.display = ''; $('modelProg').value = 0;
-    try {
-      let lib = null, fromVendor = false, lastErr;
-      for (const u of LIB_URLS) { try { lib = await import(u); fromVendor = u.startsWith('./vendor/'); break; } catch (e) { lastErr = e; } }
-      if (!lib) throw new Error('bibliothèque introuvable : ' + (lastErr && lastErr.message));
-      let hasLocalModel = false;
-      try { const chk = await fetch('/vendor/models/Xenova/whisper-tiny/config.json', { method: 'HEAD', cache: 'no-store' }); hasLocalModel = chk.ok; } catch (e) {}
-      if (fromVendor && lib.env && lib.env.backends && lib.env.backends.onnx && lib.env.backends.onnx.wasm) {
-        lib.env.backends.onnx.wasm.wasmPaths = '/vendor/';
-        if (!window.crossOriginIsolated) lib.env.backends.onnx.wasm.numThreads = 1;
-      }
-      if (hasLocalModel) {
-        lib.env.allowLocalModels = true;
-        lib.env.localModelPath = '/vendor/models/';
-        lib.env.allowRemoteModels = false;
-        lib.env.useBrowserCache = false;
-      } else {
-        lib.env.useBrowserCache = true;                                 // Cache API : modèle téléchargé UNE seule fois
-      }
-      const files = {};
-      V.transcriber = await lib.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
-        dtype: 'q8', device: 'wasm',
-        progress_callback: p => {
-          if (p.file && p.total) { files[p.file] = [p.loaded || 0, p.total]; const L = Object.values(files); const sum = L.reduce((a, x) => a + x[0], 0), tot = L.reduce((a, x) => a + x[1], 0); $('modelProg').value = Math.round(100 * sum / tot); }
-        }
-      });
-      MCCS.ls.set('mccs.modelCached', true);
-      setModelBadge('prêt (hors ligne)', 'ok'); vlog('Modèle vocal prêt — fonctionne désormais sans Internet.');
-    } catch (e) { setModelBadge('erreur', 'err'); vlog('Modèle vocal : ' + e.message); V.transcriber = null; }
-    V.loading = false; $('modelProg').style.display = 'none';
-    return V.transcriber;
-  }
-  $('btnModel').onclick = loadModel;
-  if (MCCS.ls.get('mccs.modelCached', false)) setModelBadge('en cache — chargé à l\'écoute');
-
-  async function refreshMics() {
-    const sel = $('micSel'); let devs = [];
-    try {
-      if (!navigator.mediaDevices) throw new Error('indisponible');
-      devs = await navigator.mediaDevices.enumerateDevices();
-      if (devs.some(d => d.kind === 'audioinput' && !d.label)) {          // pas encore d'autorisation : on la demande une fois
-        try { const s = await navigator.mediaDevices.getUserMedia({ audio: true }); s.getTracks().forEach(t => t.stop()); devs = await navigator.mediaDevices.enumerateDevices(); } catch (e) { vlog('Autorisation micro refusée : ' + e.name); }
-      }
-    } catch (e) { vlog('Liste des micros indisponible dans ce navigateur.'); }
-    const cur = S.mic || sel.value;
-    sel.innerHTML = '<option value="">Micro par défaut</option>' + devs.filter(d => d.kind === 'audioinput').map(d => '<option value="' + E(d.deviceId) + '">' + E(d.label || 'Micro') + '</option>').join('') +
-      V.bridgeDevices.map(d => '<option value="bridge:' + d.index + '">🐍 ' + E(d.name) + ' (pont Python)</option>').join('');
-    if ([...sel.options].some(o => o.value === cur)) sel.value = cur;
-  }
-  $('btnMics').onclick = () => { if (!V.ws || V.ws.readyState > 1) connectBridge(null, true); refreshMics(); };
-  $('micSel').onchange = () => { S.mic = $('micSel').value; saveS(); if (V.listening) { stopListening(); startListening(); } };
-  $('voiceLang').onchange = () => { if (V.listening && V.mode === 'bridge' && V.ws && V.ws.readyState === 1) V.ws.send(JSON.stringify({ cmd: 'listen', on: true, device: S.mic && S.mic.startsWith('bridge:') ? +S.mic.slice(7) : null, language: { french: 'fr', lingala: 'ln', portuguese: 'pt', english: 'en' }[$('voiceLang').value] })); };
-  if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', refreshMics);
-
-  /* --- capture + segmentation par détection d'énergie --- */
-  function resample(a, from, to) {
-    if (from === to) return a; const r = from / to, n = Math.floor(a.length / r), o = new Float32Array(n);
-    for (let i = 0; i < n; i++) { const p = i * r, i0 = Math.floor(p), f = p - i0; o[i] = a[i0] * (1 - f) + (a[Math.min(i0 + 1, a.length - 1)] * f); }
-    return o;
-  }
-  async function startListening() {
-    V.listening = true; $('listenState').textContent = 'ON'; $('chkListen').checked = true;
-    const dev = $('micSel').value;
-    if (dev.startsWith('bridge:') || V.forceBridge) { startBridge(dev.startsWith('bridge:') ? +dev.slice(7) : null); return; }
-    try {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw Object.assign(new Error('API micro absente'), { name: 'NotSupported' });
-      V.stream = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: dev ? { exact: dev } : undefined, channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: true } });
-    } catch (e) {
-      vlog('Micro du navigateur bloqué (' + e.name + ') → bascule vers le pont Python (voice_bridge.py).');
-      $('micSource').textContent = 'pont Python'; startBridge(null); return;
-    }
-    V.mode = 'local'; $('micSource').textContent = 'navigateur (Whisper tiny local)';
-    if (!V.transcriber) loadModel();
-    V.ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 }); V.rate = V.ctx.sampleRate;
-    const src = V.ctx.createMediaStreamSource(V.stream); V.proc = V.ctx.createScriptProcessor(4096, 1, 1);
-    V.proc.onaudioprocess = ev => onFrame(new Float32Array(ev.inputBuffer.getChannelData(0)));
-    src.connect(V.proc); V.proc.connect(V.ctx.destination);
-    vlog('Écoute démarrée.');
-  }
-  function stopListening() {
-    V.listening = false; $('listenState').textContent = 'OFF'; $('chkListen').checked = false; V.level = 0;
-    if (V.proc) { V.proc.disconnect(); V.proc.onaudioprocess = null; V.proc = null; }
-    if (V.ctx) { V.ctx.close(); V.ctx = null; }
-    if (V.stream) { V.stream.getTracks().forEach(t => t.stop()); V.stream = null; }
-    if (V.ws && V.ws.readyState === 1) V.ws.send(JSON.stringify({ cmd: 'listen', on: false }));
-    clearTimeout(V.retry); V.seg = []; V.speaking = false;
-  }
-  $('chkListen').onchange = () => $('chkListen').checked ? startListening() : stopListening();
-
-  function onFrame(f) {
-    let s = 0; for (let i = 0; i < f.length; i++) s += f[i] * f[i];
-    const rms = Math.sqrt(s / f.length); V.level = Math.max(rms, V.level * 0.85);
-    const th = Math.max(0.012, V.noise * 3);
-    if (rms > th) {
-      if (!V.speaking) { V.speaking = true; V.seg = V.prev ? [V.prev] : []; }
-      V.seg.push(f); V.silent = 0;
-    } else {
-      V.noise = V.noise * 0.97 + rms * 0.03; V.prev = f;
-      if (V.speaking) { V.seg.push(f); V.silent++; }
-    }
-    if (V.speaking && (V.silent >= 3 || V.seg.length * 4096 >= V.rate * 14)) {
-      const len = V.seg.reduce((a, x) => a + x.length, 0), all = new Float32Array(len); let o = 0;
-      V.seg.forEach(x => { all.set(x, o); o += x.length; });
-      V.seg = []; V.speaking = false; V.silent = 0;
-      if (len >= V.rate * 0.7) transcribe(resample(all, V.rate, 16000));
-    }
-  }
-  async function transcribe(audio) {
-    if (!V.transcriber) { vlog('(parole détectée — modèle pas encore prêt)'); return; }
-    if (V.busy) { V.queue = audio; return; }
-    V.busy = true;
-    try {
-      const out = await V.transcriber(audio, { language: $('voiceLang').value, task: 'transcribe', chunk_length_s: 30 });
-      const text = (out.text || '').trim();
-      if (text.length > 2 && !HALLU.test(text)) onTranscript(text);
-    } catch (e) { vlog('Erreur de transcription : ' + e.message); }
-    V.busy = false;
-    if (V.queue) { const q = V.queue; V.queue = null; transcribe(q); }
-  }
-
-  /* --- pont Python (voice_bridge.py) --- */
-  function startBridge(deviceIndex) {
-    V.mode = 'bridge'; $('micSource').textContent = 'pont Python (faster-whisper)';
-    connectBridge(deviceIndex);
-  }
-  function connectBridge(deviceIndex, silent) {
-    if (V.ws && V.ws.readyState <= 1) { if (V.ws.readyState === 1) { V.ws.send(JSON.stringify({ cmd: 'list_devices' })); if (V.listening) V.ws.send(JSON.stringify({ cmd: 'listen', on: true, device: deviceIndex })); } return; }
-    let ws; try { ws = new WebSocket('ws://localhost:8765'); } catch (e) { return; }
-    V.ws = ws;
-    ws.onopen = () => {
-      $('bridgeBadge').textContent = 'connecté'; $('bridgeBadge').className = 'badge ok'; if (!silent || V.listening) vlog('Pont Python connecté (ws://localhost:8765).');
-      ws.send(JSON.stringify({ cmd: 'list_devices' }));
-      if (V.listening) ws.send(JSON.stringify({ cmd: 'listen', on: true, device: deviceIndex, language: { french: 'fr', lingala: 'ln', portuguese: 'pt', english: 'en' }[$('voiceLang').value] }));
-    };
-    ws.onmessage = ev => {
-      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.type === 'transcript') onTranscript(m.text);
-      else if (m.type === 'level') V.level = m.value;
-      else if (m.type === 'devices') { V.bridgeDevices = m.devices || []; refreshMics(); }
-      else if (m.type === 'status') vlog('Pont : ' + m.message);
-    };
-    ws.onclose = () => {
-      $('bridgeBadge').textContent = 'inactif'; $('bridgeBadge').className = 'badge';
-      if (V.listening && V.mode === 'bridge') { V.retry = setTimeout(() => connectBridge(deviceIndex), 4000); }
-    };
-    ws.onerror = () => { if (!silent && V.listening) vlog('Pont Python injoignable — lancez : python voice_bridge.py'); };
-  }
-
-  /* --- interprétation du texte reconnu : TOUJOURS vers l'aperçu uniquement --- */
-  function onTranscript(text) {
-    const mode = $('voiceMode').value === 'auto' ? (activeTab === 1 ? 'louange' : 'parole') : $('voiceMode').value;
-    if (mode === 'parole') {
-      const r = BibleRef.parseSpoken(text);
-      if (r) {
-        const label = BibleRef.bookName(r.id, 'fr') + ' ' + r.chapter + (r.v1 ? ':' + r.v1 + (r.v2 !== r.v1 ? '-' + r.v2 : '') : '');
-        vlog('« ' + text + ' » → ' + label + ' (aperçu — Entrée pour afficher)');
-        $('refInput').value = label; lastQuery = label; showTab(0); openPassage(r.id, r.chapter, r.v1, r.v2);
-      } else vlog('« ' + text + ' » — aucune référence biblique reconnue.');
-    } else {
-      const s = matchSong(text);
-      if (s) { vlog('« ' + text + ' » → chant « ' + s.title + ' » (aperçu — Entrée pour afficher)'); showTab(1); selectSong(s.id); }
-      else vlog('« ' + text + ' » — aucun chant correspondant.');
-    }
-  }
-  function lev(a, b) {
-    const d = Array.from({ length: a.length + 1 }, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
-    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-    return d[a.length][b.length];
-  }
-  function matchSong(text) {
-    const said = norm(text).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(Boolean);
-    let best = null, bs = 0;
-    Sg.songs.forEach(s => {
-      const tt = norm(s.title).replace(/[^a-z0-9 ]/g, ' ').split(' ').filter(w => w.length > 2); if (!tt.length) return;
-      const hit = tt.filter(w => said.some(x => x === w || (w.length >= 5 && lev(x, w) <= 1))).length, sc = hit / tt.length;
-      if (sc > bs) { bs = sc; best = s; }
-    });
-    return bs >= 0.6 ? best : null;
-  }
-  (function vuLoop() { $('vu').style.width = Math.min(100, V.level * 600) + '%'; V.level *= 0.92; requestAnimationFrame(vuLoop); })();
-
-  /* =====================================================================
-     6. MÉDIATHÈQUE (AFFICHE MCCS)
-     ===================================================================== */
-  const Med = { items: [], kind: '', sel: '' };
-  const fmtSize = b => b >= 1048576 ? (b / 1048576).toFixed(1) + ' Mo' : Math.round(b / 1024) + ' Ko';
-
-  async function loadMediaList() {
-    try {
-      const r = await fetch('/api/media', { cache: 'no-store' });
-      if (!r.ok) return;
-      const d = await r.json();
-      applyMediaData(d);
-    } catch (e) { $('medInfo').textContent = 'Serveur requis pour la médiathèque.'; }
-  }
-  function applyMediaData(d) {
-    $('medDir').value = d.dir || '(aucun dossier choisi)';
-    Med.items = d.items || [];
-    const folders = [...new Set(Med.items.map(x => x.folder).filter(Boolean))].sort();
-    const curSub = $('medSub').value;
-    $('medSub').innerHTML = '<option value="">Tous dossiers (' + Med.items.length + ')</option><option value=".">Racine</option>' +
-      folders.map(f => '<option value="' + E(f) + '">' + E(f) + '</option>').join('');
-    if ([...$('medSub').options].some(o => o.value === curSub)) $('medSub').value = curSub;
-    renderMediaGrid();
-  }
-  function buildMediaPayload(m) {
-    return {
-      kind: 'media', mediaKind: m.kind, rel: m.rel, name: m.name,
-      loop: $('medLoop').checked, sound: $('medSound').checked,
-      transparent: $('medTrans').checked, fit: $('medCover').checked ? 'cover' : 'contain'
-    };
-  }
-  function renderMediaGrid() {
-    const q = norm($('medSearch').value), sub = $('medSub').value, box = $('medGrid');
-    const list = Med.items.filter(x => (!Med.kind || x.kind === Med.kind) &&
-      (!sub || (sub === '.' ? !x.folder : x.folder === sub)) &&
-      (!q || norm(x.rel).includes(q)));
-    box.innerHTML = '';
-    if (!list.length) { box.innerHTML = '<div class="mut" style="grid-column:1/-1">Aucun média trouvé.</div>'; return; }
-    list.forEach(m => {
-      const d = document.createElement('div'); d.className = 'vis' + (Med.sel === m.rel ? ' sel' : '');
-      const url = '/media/' + m.rel.split('/').map(encodeURIComponent).join('/');
-      if (m.kind === 'video') d.innerHTML = '<div class="vthumb">🎬 MP4<span>' + E(fmtSize(m.size)) + '</span></div><div class="cap"></div>';
-      else d.innerHTML = '<img loading="lazy" alt=""><div class="cap"></div>';
-      if (m.kind !== 'video') d.querySelector('img').src = url;
-      d.querySelector('.cap').textContent = m.name; d.title = m.rel + ' (' + fmtSize(m.size) + ')';
-      d.onclick = () => {
-        Med.sel = m.rel;
-        box.querySelectorAll('.vis').forEach(x => x.classList.remove('sel')); d.classList.add('sel');
-        setPreview(buildMediaPayload(m));
-      };
-      box.appendChild(d);
-    });
-  }
-  $('medKind').querySelectorAll('button').forEach(b => b.onclick = () => {
-    Med.kind = b.dataset.k;
-    $('medKind').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-    renderMediaGrid();
-  });
-  $('medSearch').addEventListener('input', debounce(renderMediaGrid, 150));
-  $('medSub').onchange = renderMediaGrid;
-  $('btnMedRefresh').onclick = loadMediaList;
-  $('btnMedStop').onclick = clearMedia;
-  $('btnMedPick').onclick = async () => {
-    try {
-      const r = await fetch('/api/pick-folder', { method: 'POST' });
-      const d = await r.json();
-      if (d.ok) applyMediaData(d);
-    } catch (e) {}
-  };
-  ['medLoop', 'medSound', 'medTrans', 'medCover'].forEach(id => $(id).onchange = () => {
-    if (preview && preview.kind === 'media') {
-      const m = Med.items.find(x => x.rel === preview.rel);
-      if (m) setPreview(buildMediaPayload(m));
-    }
-  });
-
-  /* =====================================================================
-     7. CONDUCTEUR DU CULTE & OBS WEBSOCKET V5
-     ===================================================================== */
-  const CD = { items: [], idx: -1 };
-  const CD_ICONS = { verse: '📖', song: '🎵', lower: '🎤', sticker: '🏷', media: '🎬', obs_scene: '🎥' };
-
-  function saveCd() {
-    MCCS.ls.set('mccs.conducteur', CD.items);
-    MCCS.send({ t: 'conducteur' }, { conducteur: CD.items });
-    updateHint();
-  }
-  function loadConducteur() {
-    const arr = MCCS.ls.get('mccs.conducteur', []);
-    CD.items = Array.isArray(arr) ? arr : [];
-    if (CD.idx >= CD.items.length) CD.idx = CD.items.length - 1;
-    renderCd();
-    updateHint();
-  }
-  function runCdItem(it) {
-    if (!it) return;
-    if (it.type === 'obs_scene') { ObsWS.setScene(it.scene); return; }
-    if (it.payload) setPreview(Object.assign({}, it.payload));
-  }
-  function stepCd(dir) {
-    if (!CD.items.length) return;
-    const n = CD.idx < 0 ? 0 : Math.min(Math.max(CD.idx + dir, 0), CD.items.length - 1);
-    CD.idx = n; renderCd(); runCdItem(CD.items[n]); updateHint();
-  }
-  function renderCd() {
-    const box = $('cdList'); box.innerHTML = '';
-    if (!CD.items.length) {
-      box.innerHTML = '<div class="it mut">Conducteur vide. Préparez un élément (verset, chant, bandeau, visuel, média) puis cliquez « ＋ Ajouter l\'aperçu ».</div>';
-      return;
-    }
-    CD.items.forEach((it, i) => {
-      const d = document.createElement('div'); d.className = 'it' + (i === CD.idx ? ' sel' : '');
-      const ico = CD_ICONS[it.type] || '•';
-      d.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="t"></span>' +
-        '<span style="display:flex;gap:3px;flex:none">' +
-        '<button class="sm" data-a="ed" title="Modifier l\'intitulé">✎</button>' +
-        '<button class="sm" data-a="up" title="Monter">↑</button>' +
-        '<button class="sm" data-a="dn" title="Descendre">↓</button>' +
-        '<button class="sm stop" data-a="rm" title="Retirer">✕</button></span>';
-      d.querySelector('.t').textContent = ico + ' ' + (it.label || 'Élément');
-      d.onclick = async ev => {
-        const b = ev.target.closest('button');
-        if (b) {
-          ev.stopPropagation();
-          const a = b.dataset.a;
-          if (a === 'ed') {
-            const nv = await askInput('Modifier l\'élément du conducteur', it.label || '');
-            if (nv !== null && nv.trim()) { it.label = nv.trim(); saveCd(); renderCd(); }
-            return;
-          }
-          if (a === 'up' && i > 0) { [CD.items[i - 1], CD.items[i]] = [CD.items[i], CD.items[i - 1]]; if (CD.idx === i) CD.idx--; else if (CD.idx === i - 1) CD.idx++; }
-          else if (a === 'dn' && i < CD.items.length - 1) { [CD.items[i + 1], CD.items[i]] = [CD.items[i], CD.items[i + 1]]; if (CD.idx === i) CD.idx++; else if (CD.idx === i + 1) CD.idx--; }
-          else if (a === 'rm') { CD.items.splice(i, 1); if (CD.idx === i) CD.idx = -1; else if (CD.idx > i) CD.idx--; }
-          saveCd(); renderCd();
-          return;
-        }
-        CD.idx = i; renderCd(); runCdItem(it); updateHint();
-      };
-      box.appendChild(d);
-    });
-    const cur = box.querySelector('.sel'); if (cur) cur.scrollIntoView({ block: 'nearest' });
-  }
-  $('btnCdAdd').onclick = () => {
-    if (!preview) { toast('Chargez d\'abord un élément en Aperçu avant de l\'ajouter.', true); return; }
-    CD.items.push({ id: MCCS.uid(), type: preview.kind || 'lower', label: summary(preview) || 'Élément', payload: Object.assign({}, preview) });
-    saveCd(); renderCd(); toast('Ajouté au conducteur.');
-  };
-  $('btnCdNext').onclick = () => stepCd(1);
-  $('btnCdGoNext').onclick = () => {
-    if (!CD.items.length) return;
-    stepCd(1);
-    const it = CD.items[CD.idx];
-    if (it && it.type !== 'obs_scene' && it.payload) goLive();
-  };
-  $('btnCdClear').onclick = async () => {
-    if (!CD.items.length) return;
-    if (await askConfirm('Vider le conducteur', 'Supprimer tous les éléments du conducteur (' + CD.items.length + ') ?')) {
-      CD.items = []; CD.idx = -1; saveCd(); renderCd();
-    }
-  };
-  $('btnCdScene').onclick = () => {
-    const r = $('cdSceneRow');
-    r.style.display = r.style.display === 'none' ? 'flex' : 'none';
-  };
-  $('btnCdAddScene').onclick = () => {
-    const sc = $('cdSceneSel').value; if (!sc) return;
-    CD.items.push({ id: MCCS.uid(), type: 'obs_scene', label: 'Scène OBS : ' + sc, scene: sc });
-    saveCd(); renderCd(); $('cdSceneRow').style.display = 'none'; toast('Scène OBS ajoutée au conducteur.');
-  };
-
-  /* ---------- Client OBS WebSocket v5 (pur JS + WebCrypto SHA-256) ---------- */
-  const ObsWS = { ws: null, connected: false, scenes: [], current: '', reqId: 0, manualClose: false };
-  let obsCfg = MCCS.ls.get('mccs.obsWs', { url: 'ws://127.0.0.1:4455', pass: '', auto: false });
-
-  function saveObsCfg() {
-    obsCfg = { url: ($('obsWsUrl').value || 'ws://127.0.0.1:4455').trim(), pass: $('obsWsPass').value || '', auto: !!$('chkObsAuto').checked };
-    MCCS.ls.set('mccs.obsWs', obsCfg);
-  }
-  function setObsBadge(txt, cls) {
-    const b = $('obsWsBadge'); b.textContent = txt; b.className = 'fix badge' + (cls ? ' ' + cls : '');
-    $('btnObsWs').textContent = ObsWS.connected ? 'Déconnecter' : 'Connecter à OBS';
-  }
-  function renderObsScenes() {
-    const box = $('obsScenes'); box.innerHTML = '';
-    const useMan = ObsWS.connected && ObsWS.scenes.length > 0;
-    const scenes = useMan ? ObsWS.scenes : (OBS_SRV.connected ? (OBS_SRV.scenes || []) : []);
-    const cur = useMan ? ObsWS.current : (OBS_SRV.scene || '');
-    const ok = scenes.length > 0;
-    box.classList.toggle('on', ok);
-    $('btnCdScene').style.display = ok && SESSION.role === 'operator' ? '' : 'none';
-    if (!ok) { $('cdSceneRow').style.display = 'none'; return; }
-    $('cdSceneSel').innerHTML = scenes.map(s => '<option value="' + E(s) + '">' + E(s) + '</option>').join('');
-    scenes.forEach(s => {
-      const b = document.createElement('button');
-      b.textContent = s; if (s === cur) b.className = 'live';
-      b.onclick = () => {
-        if (SESSION.role !== 'operator') return;
-        if (useMan) ObsWS.setScene(s);
-        else fetch('/api/obs-scene', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sceneName: s }) }).catch(() => {});
-      };
-      box.appendChild(b);
-    });
-  }
-  function applyObsBridge(d) {
-    if (!d) return;
-    OBS_SRV = d;
-    $('obsScBadge').textContent = d.connected ? ('OBS : ' + (d.scene || 'connecté')) : 'OBS : —';
-    $('obsScBadge').className = 'badge' + (d.connected ? ' ok' : (d.authError ? ' err' : ''));
-    $('obsStrBadge').textContent = d.streaming ? ('LIVE ON ' + (d.streamTimecode || '')) : 'LIVE OFF';
-    $('obsStrBadge').className = 'badge' + (d.streaming ? ' err' : '');
-    $('obsRecBadge').textContent = d.recording ? ('REC ' + (d.recordTimecode || '')) : 'REC OFF';
-    $('obsRecBadge').className = 'badge' + (d.recording ? ' err' : '');
-    renderObsScenes();
-  }
-  function sha256BytesFallback(bytes) {
-    const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-    const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-    const l = bytes.length, pad = ((l + 8) >> 6) + 1, m = new Uint32Array(pad * 16);
-    for (let i = 0; i < l; i++) m[i >> 2] |= bytes[i] << (24 - (i & 3) * 8);
-    m[l >> 2] |= 0x80 << (24 - (l & 3) * 8); m[m.length - 1] = l * 8;
-    const w = new Uint32Array(64), rr = (v, n) => (v >>> n) | (v << (32 - n));
-    for (let i = 0; i < m.length; i += 16) {
-      for (let t = 0; t < 16; t++) w[t] = m[i + t];
-      for (let t = 16; t < 64; t++) {
-        const s0 = rr(w[t-15],7)^rr(w[t-15],18)^(w[t-15]>>>3), s1 = rr(w[t-2],17)^rr(w[t-2],19)^(w[t-2]>>>10);
-        w[t] = (w[t-16] + s0 + w[t-7] + s1) | 0;
-      }
-      let [a,b,c,d,e,f,g,h] = H;
-      for (let t = 0; t < 64; t++) {
-        const t1 = (h + (rr(e,6)^rr(e,11)^rr(e,25)) + ((e&f)^(~e&g)) + K[t] + w[t]) | 0;
-        const t2 = ((rr(a,2)^rr(a,13)^rr(a,22)) + ((a&b)^(a&c)^(b&c))) | 0;
-        h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
-      }
-      H[0]=(H[0]+a)|0; H[1]=(H[1]+b)|0; H[2]=(H[2]+c)|0; H[3]=(H[3]+d)|0;
-      H[4]=(H[4]+e)|0; H[5]=(H[5]+f)|0; H[6]=(H[6]+g)|0; H[7]=(H[7]+h)|0;
-    }
-    const out = new Uint8Array(32);
-    for (let i = 0; i < 8; i++) { out[i*4]=(H[i]>>>24)&255; out[i*4+1]=(H[i]>>>16)&255; out[i*4+2]=(H[i]>>>8)&255; out[i*4+3]=H[i]&255; }
-    return out;
-  }
-  async function sha256B64(txt) {
-    const raw = new TextEncoder().encode(txt);
-    const bytes = (window.crypto && window.crypto.subtle)
-      ? new Uint8Array(await crypto.subtle.digest('SHA-256', raw))
-      : sha256BytesFallback(raw);
-    return btoa(String.fromCharCode(...bytes));
-  }
-  ObsWS.req = function (requestType, requestData) {
-    if (!ObsWS.ws || ObsWS.ws.readyState !== 1) return;
-    const d = { requestType, requestId: 'r_' + (++ObsWS.reqId) };
-    if (requestData) d.requestData = requestData;
-    ObsWS.ws.send(JSON.stringify({ op: 6, d }));
-  };
-  ObsWS.setScene = function (sceneName) {
-    if (ObsWS.connected && ObsWS.ws && ObsWS.ws.readyState === 1) {
-      ObsWS.req('SetCurrentProgramScene', { sceneName }); return;
-    }
-    if (OBS_SRV.connected) {
-      fetch('/api/obs-scene', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sceneName }) }).catch(() => {});
-      return;
-    }
-    toast('OBS WebSocket non connecté (vérifiez OBS › Outils › WebSocket).', true);
-  };
-  ObsWS.disconnect = function () {
-    ObsWS.manualClose = true;
-    if (ObsWS.ws) try { ObsWS.ws.close(); } catch (e) {}
-    ObsWS.ws = null; ObsWS.connected = false; ObsWS.scenes = []; ObsWS.current = '';
-    setObsBadge('déconnecté', ''); renderObsScenes();
-  };
-  ObsWS.connect = function () {
-    saveObsCfg();
-    if (ObsWS.ws) { try { ObsWS.manualClose = true; ObsWS.ws.close(); } catch (e) {} ObsWS.ws = null; }
-    ObsWS.manualClose = false; ObsWS.connected = false;
-    setObsBadge('connexion…', '');
-    let ws;
-    try { ws = new WebSocket(obsCfg.url); } catch (e) { setObsBadge('URL invalide', 'err'); return; }
-    ObsWS.ws = ws;
-    ws.onmessage = async ev => {
-      let msg; try { msg = JSON.parse(ev.data); } catch (e) { return; }
-      const op = msg.op, d = msg.d || {};
-      if (op === 0) {
-        const idPayload = { rpcVersion: 1, eventSubscriptions: 4 };
-        if (d.authentication) {
-          const sec = await sha256B64((obsCfg.pass || '') + d.authentication.salt);
-          idPayload.authentication = await sha256B64(sec + d.authentication.challenge);
-        }
-        ws.send(JSON.stringify({ op: 1, d: idPayload }));
-      } else if (op === 2) {
-        ObsWS.connected = true;
-        setObsBadge('connecté', 'ok');
-        ObsWS.req('GetSceneList');
-      } else if (op === 7 && d.requestType === 'GetSceneList') {
-        if (d.requestStatus && d.requestStatus.result && d.responseData) {
-          ObsWS.scenes = (d.responseData.scenes || []).map(x => x.sceneName).reverse();
-          ObsWS.current = d.responseData.currentProgramSceneName || '';
-          renderObsScenes();
-        }
-      } else if (op === 5) {
-        if (d.eventType === 'CurrentProgramSceneChanged' && d.eventData) {
-          ObsWS.current = d.eventData.sceneName || ''; renderObsScenes();
-        } else if (/^Scene(ListChanged|Created|Removed|NameChanged)$/.test(d.eventType || '')) {
-          ObsWS.req('GetSceneList');
-        }
-      }
-    };
-    ws.onerror = () => { if (!ObsWS.connected) setObsBadge('erreur connexion', 'err'); };
-    ws.onclose = ev => {
-      const was = ObsWS.connected;
-      ObsWS.connected = false; ObsWS.ws = null; ObsWS.scenes = []; ObsWS.current = '';
-      if (ev.code === 4009) setObsBadge('mot de passe incorrect', 'err');
-      else if (!ObsWS.manualClose && !was) setObsBadge('indisponible', 'err');
-      else setObsBadge('déconnecté', '');
-      renderObsScenes();
-    };
-  };
-  $('obsWsUrl').value = obsCfg.url || 'ws://127.0.0.1:4455';
-  $('obsWsPass').value = obsCfg.pass || '';
-  $('chkObsAuto').checked = !!obsCfg.auto;
-  $('chkObsAuto').onchange = saveObsCfg;
-  $('obsWsUrl').onchange = $('obsWsPass').onchange = saveObsCfg;
-  $('btnObsWs').onclick = () => { if (ObsWS.connected || (ObsWS.ws && ObsWS.ws.readyState === 0)) ObsWS.disconnect(); else ObsWS.connect(); };
-
-  /* ---------- Compte à rebours avant-culte + News Ticker + Mode Tablette ---------- */
-  let cdDockTimer = null;
-  function loadCountdownUI() {
-    const cd = MCCS.ls.get('mccs.countdown', { running: false, endAt: 0, label: 'LE CULTE COMMENCE DANS', onProgramme: true, onOverlay: false });
-    if (cd.label != null) $('cdownLabel').value = cd.label;
-    $('cdownProg').checked = cd.onProgramme !== false;
-    $('cdownOvr').checked = !!cd.onOverlay;
-    clearInterval(cdDockTimer); cdDockTimer = null;
-    if (!cd.running || !cd.endAt) { $('cdownStat').textContent = 'arrêté'; $('cdownStat').className = 'fix badge'; return; }
-    const tick = () => {
-      const s = Math.max(0, Math.ceil((cd.endAt - Date.now()) / 1000));
-      const m = Math.floor(s / 60), sec = s % 60;
-      $('cdownStat').textContent = String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
-      $('cdownStat').className = 'fix badge ok';
-      if (s <= 0 && cdDockTimer) { clearInterval(cdDockTimer); cdDockTimer = null; }
-    };
-    tick(); cdDockTimer = setInterval(tick, 500);
-  }
-  function pushCountdown(cd) {
-    MCCS.ls.set('mccs.countdown', cd);
-    MCCS.send({ t: 'countdown', payload: cd }, { countdown: cd });
-    loadCountdownUI();
-  }
-  $('btnCdownStart').onclick = () => {
-    let endAt = 0;
-    const tVal = $('cdownTime').value;
-    if (tVal && /^\d{2}:\d{2}$/.test(tVal)) {
-      const [hh, mm] = tVal.split(':').map(Number);
-      const tgt = new Date(); tgt.setHours(hh, mm, 0, 0);
-      if (tgt.getTime() <= Date.now()) tgt.setDate(tgt.getDate() + 1);
-      endAt = tgt.getTime();
-    } else {
-      const mins = Math.max(1, Math.min(180, +$('cdownMin').value || 10));
-      endAt = Date.now() + mins * 60 * 1000;
-    }
-    pushCountdown({
-      running: true, endAt, label: $('cdownLabel').value.trim(),
-      onProgramme: $('cdownProg').checked, onOverlay: $('cdownOvr').checked
-    });
-    toast('Compte à rebours démarré.');
-  };
-  $('btnCdownStop').onclick = () => {
-    pushCountdown({ running: false, endAt: 0, label: $('cdownLabel').value.trim(), onProgramme: $('cdownProg').checked, onOverlay: $('cdownOvr').checked });
-    toast('Compte à rebours arrêté.');
-  };
-
-  function loadTickerUI() {
-    const tk = MCCS.ls.get('mccs.ticker', { on: false, text: '', speed: 26 });
-    $('chkTicker').checked = !!tk.on;
-    if (tk.text != null) $('tickerTxt').value = tk.text;
-    if (tk.speed) $('tickerSpeed').value = String(tk.speed);
-  }
-  function pushTicker() {
-    const tk = { on: $('chkTicker').checked, text: $('tickerTxt').value.trim(), speed: +$('tickerSpeed').value || 26 };
-    MCCS.ls.set('mccs.ticker', tk);
-    MCCS.send({ t: 'ticker', payload: tk }, { ticker: tk });
-  }
-  $('chkTicker').onchange = pushTicker;
-  $('tickerSpeed').onchange = pushTicker;
-  $('btnTickerSend').onclick = () => { pushTicker(); toast('Bandeau défilant mis à jour.'); };
-
-  function renderProposals() {
-    const box = $('proposals'); box.innerHTML = '';
-    box.classList.toggle('on', proposals.length > 0);
-    proposals.forEach(p => {
-      const r = document.createElement('div'); r.className = 'prop';
-      r.innerHTML = '<span>📱 <b>' + E(p.label) + '</b></span>' +
-        '<button class="sm pri" data-a="prep">Préparer</button>' +
-        '<button class="sm go" data-a="live">Diffuser</button>' +
-        '<button class="sm stop" data-a="rm">✕</button>';
-      r.querySelector('[data-a=prep]').onclick = () => { setPreview(MCCS.clone(p.payload)); proposals.splice(proposals.indexOf(p), 1); renderProposals(); };
-      r.querySelector('[data-a=live]').onclick = () => { setPreview(MCCS.clone(p.payload)); goLive(); proposals.splice(proposals.indexOf(p), 1); renderProposals(); };
-      r.querySelector('[data-a=rm]').onclick = () => { proposals.splice(proposals.indexOf(p), 1); renderProposals(); };
-      box.appendChild(r);
-    });
-  }
-  function addProposal(p) {
-    if (!p || !p.payload) return;
-    proposals.unshift(p);
-    if (proposals.length > 8) proposals.pop();
-    renderProposals();
-    toast('Proposition reçue : ' + (p.label || ''));
-  }
-
-  $('btnPropose').onclick = async () => {
-    if (!preview) { toast('Sélectionnez d\'abord un verset ou un chant.', true); return; }
-    try {
-      const r = await fetch('/api/propose', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Tablet-Token': location.hash.slice(1) },
-        body: JSON.stringify({ label: summary(preview), payload: preview })
-      });
-      const d = await r.json();
-      if (r.ok && d.ok) toast('Proposition envoyée à la régie.');
-      else toast(d.error || 'Envoi impossible.', true);
-    } catch (e) { toast('Serveur injoignable.', true); }
-  };
-
-  async function initSession() {
-    try {
-      const r = await fetch('/api/session', { cache: 'no-store', headers: { 'X-Tablet-Token': location.hash.slice(1) } });
-      if (!r.ok) return;
-      const d = await r.json();
-      SESSION = d;
-      if (d.obs) applyObsBridge(d.obs);
-      if (d.role === 'tablet') {
-        $('brandTitle').textContent = 'ASSISTANT SALLE — TABLETTE';
-        $('btnLive').style.display = $('btnClear').style.display = 'none';
-        $('btnPropose').style.display = '';
-        [2, 3, 4, 5, 6].forEach(t => { const b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.style.display = 'none'; });
-        if (activeTab > 1) activeTab = 0;
-        toast('Mode Assistant Tablette actif.');
-      } else if (d.role === 'readonly') {
-        $('brandTitle').textContent = 'LECTURE SEULE (JETON REQUIS)';
-        $('btnLive').disabled = $('btnClear').disabled = true;
-      } else if (d.tabletUrl) {
-        $('obsMsg').innerHTML = 'Mode Tablette Wi-Fi actif : <code>' + E(d.tabletUrl) + '</code>';
-        $('tabletQrBox').style.display = 'flex';
-        $('tabletUrlTxt').textContent = d.tabletUrl;
-        if (window.MCCS_QR) $('tabletQrImg').src = MCCS_QR.toDataURL(d.tabletUrl, '#141A5E', '#FFFFFF');
-        $('btnCopyTablet').onclick = async () => { try { await navigator.clipboard.writeText(d.tabletUrl); toast('Lien Tablette copié.'); } catch (e) {} };
-      }
-    } catch (e) {}
-  }
-
-  /* ---------- Studio Badges PNG + Plan de prédication + Retour Scène ---------- */
-  function drawBadgeCanvas(cv, W, H) {
-    const c = cv.getContext('2d'), th = (ST && ST.theme) || MCCS.PALETTE;
-    const sty = $('bdStyle').value, title = ($('bdTitle').value || '').trim().toUpperCase() || 'CULTE', sub = ($('bdSub').value || '').trim().toUpperCase();
-    c.clearRect(0, 0, W, H);
-    c.save(); c.scale(W / 1920, H / 1080);
-    const rr = (x, y, w, h, r) => { c.beginPath(); c.roundRect(x, y, w, h, r); };
-    if (sty === 'corner') {
-      rr(1530, 36, 345, 76, 38); c.fillStyle = th.nuit; c.fill();
-      c.lineWidth = 4; c.strokeStyle = th.or; c.stroke();
-      c.fillStyle = th.blanc; c.font = '900 28px "Bahnschrift Condensed",Arial,sans-serif'; c.textAlign = 'center';
-      c.fillText(title, 1702, sub ? 72 : 84, 316);
-      if (sub) { c.fillStyle = th.or; c.font = '800 20px Arial,sans-serif'; c.fillText(sub, 1702, 98, 310); }
-    } else if (sty === 'cyan') {
-      rr(24, 900, 490, 96, 48); c.fillStyle = th.nuit; c.fill(); c.lineWidth = 6; c.strokeStyle = th.or; c.stroke();
-      c.fillStyle = th.blanc; c.font = '900 40px "Bahnschrift Condensed",Arial,sans-serif'; c.textAlign = 'center'; c.fillText(title, 269, 962, 440);
-      if (sub) { rr(94, 996, 350, 42, 21); c.fillStyle = th.or; c.fill(); c.fillStyle = th.nuit; c.font = '900 22px Arial,sans-serif'; c.fillText(sub, 269, 1025, 320); }
-    } else if (sty === 'jaune') {
-      c.fillStyle = th.or; c.beginPath(); c.moveTo(0, 906); c.lineTo(526, 906); c.lineTo(498, 996); c.lineTo(0, 996); c.closePath(); c.fill();
-      c.fillStyle = th.nuit; c.beginPath(); c.moveTo(0, 914); c.lineTo(510, 914); c.lineTo(486, 988); c.lineTo(0, 988); c.closePath(); c.fill();
-      c.fillStyle = th.blanc; c.font = '900 38px "Bahnschrift Condensed",Arial,sans-serif'; c.textAlign = 'left'; c.fillText(title, 28, 965, 450);
-      if (sub) { c.fillStyle = th.or; c.beginPath(); c.moveTo(220, 996); c.lineTo(498, 996); c.lineTo(514, 1038); c.lineTo(234, 1038); c.closePath(); c.fill(); c.fillStyle = th.nuit; c.font = '900 21px Arial,sans-serif'; c.fillText(sub, 246, 1025, 245); }
-    } else if (sty === 'contour') {
-      rr(16, 888, 520, 108, 22); c.fillStyle = 'rgba(255,255,255,0.92)'; c.fill(); c.lineWidth = 5; c.strokeStyle = th.roi2; c.stroke();
-      c.fillStyle = th.roi1; c.font = '900 42px "Bahnschrift Condensed",Arial,sans-serif'; c.textAlign = 'center'; c.fillText(title, 276, 956, 480);
-      if (sub) { rr(146, 976, 260, 44, 12); c.fillStyle = th.roi2; c.fill(); c.fillStyle = th.blanc; c.font = '800 22px Arial,sans-serif'; c.fillText(sub, 276, 1006, 240); }
-    } else {
-      c.fillStyle = th.nuit; c.beginPath(); c.moveTo(30, 944); c.lineTo(480, 944); c.lineTo(445, 1006); c.lineTo(10, 1006); c.closePath(); c.fill();
-      c.strokeStyle = th.or; c.lineWidth = 8; c.beginPath(); c.moveTo(70, 932); c.lineTo(492, 932); c.lineTo(446, 1018); c.moveTo(45, 1018); c.lineTo(420, 1018); c.stroke();
-      c.fillStyle = th.blanc; c.font = '900 32px Arial,sans-serif'; c.textAlign = 'left'; c.fillText(title, 52, 987, 390);
-      if (sub) { c.fillStyle = th.or; c.font = '800 18px Arial,sans-serif'; c.fillText(sub, 56, 1044, 380); }
-    }
-    c.restore();
-  }
-  const updateBadgePrev = () => drawBadgeCanvas($('bdPrev'), 384, 216);
-  ['bdStyle', 'bdTitle', 'bdSub'].forEach(id => $(id).addEventListener('input', updateBadgePrev));
-  $('bdStyle').onchange = updateBadgePrev;
-  $('btnBdSave').onclick = async () => {
-    const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080;
-    drawBadgeCanvas(cv, 1920, 1080);
-    const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
-    const label = (($('bdTitle').value || 'Badge') + ($('bdSub').value ? ' — ' + $('bdSub').value : '')).trim();
-    const fname = label.replace(/[\\/:*?"<>|]+/g, '_') + '.png';
-    if (location.protocol.startsWith('http')) {
-      await fetch('/api/visuel', { method: 'POST', headers: { 'X-Filename': encodeURIComponent(fname) }, body: blob });
-    } else {
-      await MCCS.idb.put('visuels', 'v_' + MCCS.uid(), { label, blob });
-    }
-    await loadVisuels(); toast('Badge PNG 1920×1080 créé et ajouté.');
-  };
-
-  /* ---------- Plan de prédication ---------- */
-  let sermon = { title: '', points: [] };
-  function saveSermon() { MCCS.ls.set('mccs.sermon', sermon); MCCS.send({ t: 'sermon' }, { sermon }); }
-  function loadSermonUI() {
-    const s = MCCS.ls.get('mccs.sermon', { title: '', points: [] });
-    sermon = { title: s.title || '', points: Array.isArray(s.points) ? s.points : [] };
-    $('sermonTitle').value = sermon.title;
-    const box = $('sermonList'); box.innerHTML = '';
-    if (!sermon.points.length) { box.innerHTML = '<div class="it mut">Aucun point saisi.</div>'; return; }
-    sermon.points.forEach((pt, i) => {
-      const d = document.createElement('div'); d.className = 'it';
-      d.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="t"></span>' +
-        (pt.ref ? '<button class="sm" data-a="ref" title="Ouvrir le verset">📖</button>' : '') +
-        '<button class="sm stop" data-a="rm">✕</button>';
-      d.querySelector('.t').textContent = pt.text + (pt.ref ? ' (' + pt.ref + ')' : '');
-      d.onclick = ev => {
-        const b = ev.target.closest('button');
-        if (b && b.dataset.a === 'rm') { ev.stopPropagation(); sermon.points.splice(i, 1); saveSermon(); loadSermonUI(); return; }
-        if (b && b.dataset.a === 'ref') { ev.stopPropagation(); $('refInput').value = pt.ref; showTab(0); lookupRef(pt.ref); return; }
-        setPreview({ kind: 'lower', pill: (sermon.title || 'POINT ' + (i + 1)).toUpperCase(), title: pt.text, sub: pt.ref || '', logo: ST.logoMode, autoHide: 0 });
-      };
-      box.appendChild(d);
-    });
-  }
-  $('sermonTitle').oninput = () => { sermon.title = $('sermonTitle').value.trim(); saveSermon(); };
-  $('btnSermonAdd').onclick = () => {
-    const text = $('sermonPtTxt').value.trim(); if (!text) return;
-    sermon.points.push({ id: MCCS.uid(), text, ref: $('sermonPtRef').value.trim() });
-    $('sermonPtTxt').value = ''; $('sermonPtRef').value = '';
-    saveSermon(); loadSermonUI();
-  };
-
-  /* ---------- Retour Scène & Chrono prédicateur ---------- */
-  let stDockT = null;
-  function loadStageControls() {
-    const tm = MCCS.ls.get('mccs.stageTimer', { running: false, startedAt: 0, elapsedMs: 0 });
-    clearInterval(stDockT); stDockT = null;
-    const draw = () => {
-      const ms = (tm.elapsedMs || 0) + (tm.running && tm.startedAt ? Math.max(0, Date.now() - tm.startedAt) : 0);
-      const s = Math.floor(ms / 1000), m = Math.floor(s / 60), sec = s % 60;
-      $('stTimerBadge').textContent = String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
-      $('stTimerBadge').className = 'fix badge' + (tm.running ? ' ok' : '');
-    };
-    draw(); if (tm.running) stDockT = setInterval(draw, 500);
-  }
-  function pushStageTimer(tm) { MCCS.ls.set('mccs.stageTimer', tm); MCCS.send({ t: 'stageTimer' }, { stageTimer: tm }); loadStageControls(); }
-  $('btnStStart').onclick = () => {
-    const tm = MCCS.ls.get('mccs.stageTimer', { running: false, startedAt: 0, elapsedMs: 0 });
-    if (!tm.running) pushStageTimer({ running: true, startedAt: Date.now(), elapsedMs: tm.elapsedMs || 0 });
-  };
-  $('btnStPause').onclick = () => {
-    const tm = MCCS.ls.get('mccs.stageTimer', { running: false, startedAt: 0, elapsedMs: 0 });
-    if (tm.running) pushStageTimer({ running: false, startedAt: 0, elapsedMs: (tm.elapsedMs || 0) + Math.max(0, Date.now() - tm.startedAt) });
-  };
-  $('btnStReset').onclick = () => pushStageTimer({ running: false, startedAt: 0, elapsedMs: 0 });
-  function sendStageMsg(txt) {
-    const msg = txt ? { text: txt, at: Date.now() } : null;
-    MCCS.ls.set('mccs.stageMsg', msg); MCCS.send({ t: 'stageMsg' }, { stageMsg: msg });
-    toast(txt ? 'Message envoyé sur retour.html' : 'Message retour effacé.');
-  }
-  $('btnStSend').onclick = () => sendStageMsg($('stMsgTxt').value.trim());
-  $('btnStClear').onclick = () => { $('stMsgTxt').value = ''; sendStageMsg(''); };
-  $('stQuick').querySelectorAll('button').forEach(b => b.onclick = () => { $('stMsgTxt').value = b.dataset.m; sendStageMsg(b.dataset.m); });
-
-  /* =====================================================================
-     DÉMARRAGE
-     ===================================================================== */
-  (async function init() {
-    await MCCS.loadServerState();
-    await initSession();
-    S = MCCS.getSettings(); ST = MCCS.getStyle(); PG = MCCS.getProgramme();
-    const lm = MCCS.ls.get('mccs.live', null); live = lm && lm.payload ? lm.payload : null;
-    liveMedia = MCCS.ls.get('mccs.media', null);
-    syncAutoPresets(); S.presets.orateur.pill = S.speakerRole;
-    const sp = MCCS.ls.get('mccs.speaker', null);
-    initStyleUI(); initThemeUI(); initPG(); renderPresets(); loadConducteur();
-    loadRecentVerses(); loadCountdownUI(); loadTickerUI(); loadSermonUI(); loadStageControls(); renderSites(); updateBadgePrev();
-    $('spRole').value = S.speakerRole; $('donation').value = S.donation; $('donationUrl').value = S.donationUrl || ''; $('chkDonationQr').checked = !!S.donationQr; $('syncTheme').checked = !!S.syncTheme;
-    await loadLicence(); await initBibles(); await loadSongs(); await loadSpeakers(); await loadVisuels(); await loadMediaList(); await renderLogoSlots();
-    const cs = speakers.find(x => x.id === sp); if (cs) { S.presets.orateur.title = fullName(cs); renderPresets(); }
-    if (SESSION.role === 'operator' && PG.orgLines && PG.orgLines[0] === 'VOTRE ÉGLISE' && !MCCS.ls.get('mccs.onboarded', false)) openOnboarding();
-    if (SESSION.role === 'operator' && obsCfg.auto) ObsWS.connect();
-    if (location.port && location.port !== '8800') toast('Port ' + location.port + ' actif — vérifiez vos URL de sources dans OBS.', false);
-    refreshMics(); showTab(activeTab); refreshInfo(); setTimeout(fitFrames, 60); setTimeout(fitFrames, 400);
-  })();
-})();
-</script>
+<script src="dock/core.js"></script>
+<script src="dock/bible.js"></script>
+<script src="dock/songs.js"></script>
+<script src="dock/speakers.js"></script>
+<script src="dock/programme.js"></script>
+<script src="dock/settings.js"></script>
+<script src="dock/voice.js"></script>
+<script src="dock/media-layers.js"></script>
+<script src="dock/conducteur-obs.js"></script>
+<script src="dock/stage-extras.js"></script>
 </body>
 </html>

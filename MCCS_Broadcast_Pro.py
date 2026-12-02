@@ -107,6 +107,132 @@ def main():
 
     serveur.FOLDER_PICKER = pick_folder_ui
 
+    out_state = {"win": None, "lock": threading.Lock(), "bg": "black", "screenIdx": 1, "fullscreen": True}
+
+    def list_screens():
+        try:
+            sc = list(webview.screens or [])
+        except Exception:
+            sc = []
+        return [
+            {
+                "idx": i,
+                "label": f"Écran {i + 1} — {s.width}×{s.height}" + (" (Principal)" if i == 0 else " (Secondaire / Projecteur)"),
+                "width": int(s.width),
+                "height": int(s.height),
+            }
+            for i, s in enumerate(sc)
+        ]
+
+    def open_output_win(params=None):
+        p = params or {}
+        bg = p.get("bg") if p.get("bg") in ("black", "green", "blue", "theme") else out_state["bg"]
+        out_state["bg"] = bg
+        try:
+            sc_list = list(webview.screens or [])
+        except Exception:
+            sc_list = []
+        req_idx = int(p.get("screenIdx") if p.get("screenIdx") is not None else out_state["screenIdx"])
+        idx = min(max(0, req_idx), max(0, len(sc_list) - 1)) if sc_list else 0
+        out_state["screenIdx"] = idx
+        want_full = bool(p.get("fullscreen", out_state["fullscreen"]))
+        out_state["fullscreen"] = want_full
+        # Sur PC mono-écran, évite de recouvrir toute la régie au premier clic : fenêtre 960×540 déplaçable
+        eff_full = want_full and (len(sc_list) > 1 or idx > 0)
+        bg_hex = {"black": "#000000", "green": "#00B140", "blue": "#0047BB", "theme": "#141A5E"}.get(bg, "#000000")
+        out_url = f"http://127.0.0.1:{args.port}/overlay.html?target=live&out=1&fit=1&outBg={bg}"
+
+        with out_state["lock"]:
+            old = out_state["win"]
+            if old is not None:
+                try:
+                    old.destroy()
+                except Exception:
+                    pass
+                out_state["win"] = None
+
+            target_screen = sc_list[idx] if sc_list else None
+            ow_w = target_screen.width if (target_screen and eff_full) else 960
+            ow_h = target_screen.height if (target_screen and eff_full) else 540
+            ow = webview.create_window(
+                "MCCS Broadcast Pro — Sortie Écran / Projecteur",
+                out_url,
+                width=ow_w,
+                height=ow_h,
+                screen=target_screen,
+                fullscreen=eff_full,
+                frameless=eff_full,
+                resizable=True,
+                on_top=eff_full,
+                background_color=bg_hex,
+            )
+
+            def on_out_closed():
+                with out_state["lock"]:
+                    if out_state["win"] is ow:
+                        out_state["win"] = None
+                try:
+                    serveur.broadcast_sse({"t": "outputStatus", "payload": {"open": False}})
+                except Exception:
+                    pass
+
+            if ow is not None:
+                ow.events.closed += on_out_closed
+                out_state["win"] = ow
+
+    def close_output_win():
+        with out_state["lock"]:
+            ow = out_state["win"]
+            out_state["win"] = None
+        if ow is not None:
+            try:
+                ow.destroy()
+            except Exception:
+                pass
+
+    def output_controller(action, params=None):
+        p = params or {}
+        if action in ("open", "config") and "bg" in p:
+            out_state["bg"] = p["bg"]
+        if "screenIdx" in p and isinstance(p["screenIdx"], int):
+            out_state["screenIdx"] = max(0, p["screenIdx"])
+        if "fullscreen" in p:
+            out_state["fullscreen"] = bool(p["fullscreen"])
+        if action == "open":
+            open_output_win(p)
+        elif action == "close":
+            close_output_win()
+        elif action == "toggle":
+            if out_state["win"] is not None:
+                close_output_win()
+            else:
+                open_output_win(p)
+        elif action == "config" and out_state["win"] is not None and ("screenIdx" in p or "fullscreen" in p):
+            # Re-ouvre sur le bon moniteur uniquement si géométrie/écran modifié pendant l'affichage
+            pass
+        return {
+            "supported": True,
+            "open": out_state["win"] is not None,
+            "screens": list_screens(),
+            "screenIdx": out_state["screenIdx"],
+            "fullscreen": out_state["fullscreen"],
+            "bg": out_state["bg"],
+        }
+
+    serveur.OUTPUT_CONTROLLER = output_controller
+
+    def toggle_output_tray(icon=None, item=None):
+        cfg = serveur.load_config()
+        res = output_controller("toggle", {
+            "bg": cfg.get("outputBg") or "black",
+            "screenIdx": cfg.get("outputScreen") if cfg.get("outputScreen") is not None else 1,
+            "fullscreen": bool(cfg.get("outputFullscreen", True)),
+        })
+        try:
+            serveur.broadcast_sse({"t": "outputStatus", "payload": res})
+        except Exception:
+            pass
+
     def show_win(icon=None, item=None):
         win.show()
         try:
@@ -121,6 +247,10 @@ def main():
         quitting["flag"] = True
         try:
             icon.stop()
+        except Exception:
+            pass
+        try:
+            close_output_win()
         except Exception:
             pass
         try:
@@ -141,6 +271,7 @@ def main():
         menu=pystray.Menu(
             pystray.MenuItem("Ouvrir la régie", show_win, default=True),
             pystray.MenuItem("Ouvrir dans le navigateur", open_browser),
+            pystray.MenuItem("Sortie Écran 2 / Vidéoprojecteur", toggle_output_tray),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Quitter (coupe le serveur OBS)", quit_app),
         ),

@@ -40,6 +40,7 @@ try:
 except Exception:
     cb = None
 
+mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("text/javascript", ".js")
 mimetypes.add_type("text/javascript", ".mjs")
 mimetypes.add_type("application/wasm", ".wasm")
@@ -262,6 +263,7 @@ MAX_IMAGE_BYTES = 25 * 1024 * 1024
 MAX_BIB_BYTES = 50 * 1024 * 1024
 MAX_JSON_BYTES = 10 * 1024 * 1024
 FOLDER_PICKER = None
+OUTPUT_CONTROLLER = None
 TABLET_MODE = False
 TABLET_TOKEN = ""
 LAN_IP = "127.0.0.1"
@@ -679,10 +681,36 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             is_loc = self._is_local_client()
             role = "operator" if is_loc else ("tablet" if self._has_tablet_token() else "readonly")
             port = int(getattr(self.server, "server_port", 8800))
-            out = {"role": role, "tabletMode": TABLET_MODE, "obs": OBS_BRIDGE.public_status()}
+            out = {
+                "role": role,
+                "tabletMode": TABLET_MODE,
+                "obs": OBS_BRIDGE.public_status(),
+                "networkOverlayUrl": f"http://{LAN_IP}:{port}/overlay.html?target=live",
+            }
             if is_loc and TABLET_MODE and TABLET_TOKEN:
                 out["tabletUrl"] = f"http://{LAN_IP}:{port}/dock.html#{TABLET_TOKEN}"
             return self.send_json(out)
+        if parsed.path == "/api/output-status":
+            cfg = load_config()
+            bg = str(cfg.get("outputBg") or "black")
+            if bg not in ("black", "green", "blue", "theme"):
+                bg = "black"
+            base = {
+                "supported": callable(OUTPUT_CONTROLLER),
+                "open": False,
+                "screens": [],
+                "screenIdx": int(cfg.get("outputScreen") if cfg.get("outputScreen") is not None else 1),
+                "fullscreen": bool(cfg.get("outputFullscreen", True)),
+                "bg": bg,
+            }
+            if callable(OUTPUT_CONTROLLER):
+                try:
+                    res = OUTPUT_CONTROLLER("status", base)
+                    if isinstance(res, dict):
+                        base.update(res)
+                except Exception:
+                    pass
+            return self.send_json(base)
         if parsed.path.startswith("/media/"):
             return self.serve_media(urllib.parse.unquote(parsed.path[7:]))
         return super().do_GET()
@@ -850,6 +878,34 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             cfg["mediaDir"] = chosen
             save_config(cfg)
             return self.send_json({"ok": True, "dir": chosen, "items": scan_media(chosen)})
+        if parsed.path == "/api/output-control":
+            cfg = load_config()
+            if "bg" in body and body["bg"] in ("black", "green", "blue", "theme"):
+                cfg["outputBg"] = body["bg"]
+            if "screenIdx" in body and isinstance(body["screenIdx"], int):
+                cfg["outputScreen"] = max(0, body["screenIdx"])
+            if "fullscreen" in body:
+                cfg["outputFullscreen"] = bool(body["fullscreen"])
+            save_config(cfg)
+            bg = cfg.get("outputBg") if cfg.get("outputBg") in ("black", "green", "blue", "theme") else "black"
+            broadcast_sse({"t": "output", "payload": {"bg": bg}})
+            action = str(body.get("action") or "config")
+            params = {
+                "bg": bg,
+                "screenIdx": int(cfg.get("outputScreen") if cfg.get("outputScreen") is not None else 1),
+                "fullscreen": bool(cfg.get("outputFullscreen", True)),
+            }
+            res = {"ok": True, "supported": callable(OUTPUT_CONTROLLER), "open": False, **params}
+            if callable(OUTPUT_CONTROLLER):
+                try:
+                    out = OUTPUT_CONTROLLER(action, params)
+                    if isinstance(out, dict):
+                        res.update(out)
+                except Exception as e:
+                    res["ok"] = False
+                    res["error"] = str(e)
+            broadcast_sse({"t": "outputStatus", "payload": res})
+            return self.send_json(res)
         return self.send_json({"error": "Endpoint inconnu"}, 404)
 
     def serve_media(self, rel: str):

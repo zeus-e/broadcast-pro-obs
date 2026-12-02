@@ -28,7 +28,7 @@ Ce dépôt est déjà préparé pour **SignPath Foundation** (`https://signpath.
    ```
 
 ### 2. Faire la demande gratuite sur SignPath Foundation
-1. Rendez-vous sur `https://signpath.org/apply` (SignPath Foundation).
+1. Rendez-vous sur `https://signpath.org` (**Apply for Open Source signing**).
 2. Indiquez l'URL du dépôt GitHub public, confirmez la licence **MIT** (`LICENSE`), et décrivez le projet (*régie vidéo gratuite et open-source pour OBS Studio destinée aux églises*).
 3. Dans l'interface SignPath (après validation de votre organisation) :
    - Liez votre dépôt GitHub dans **SignPath › Organizations › Projects › Source Control**.
@@ -47,4 +47,4 @@ Dans votre dépôt GitHub (**Settings › Secrets and variables › Actions**) :
 1. Onglet **Actions › Build & Sign Release (SignPath Foundation) › Run workflow** avec `test-signing` pour vérifier le pipeline complet.
 2. Quand tout passe au vert, créez une **Release** GitHub (tag `v1.0.0`) : le workflow signera automatiquement `MCCS_Broadcast_Pro.exe`, générera `Setup_Broadcast_Pro.exe` et `MCCS_Broadcast_Pro_Client.zip`, signera `Setup_Broadcast_Pro.exe`, puis les joindra à la release.
 
-> **Important (règle Open Source SignPath Foundation)** : les binaires publiés doivent rester librement accessibles et gratuits sous licence OSI ; la rémunération se fait alors sur les services (installation sur site, formation des équipes média, personnalisation de scènes OBS et support dédié pour les églises).
+> **Important (règle Open Source SignPath Foundation)** : l'application publiée dans ce dépôt est 100 % gratuite et Open Source sous licence MIT (sans verrou de licence ni filigrane) ; les contributions complémentaires peuvent porter sur les services (installation sur site, formation des équipes média, personnalisation de scènes OBS et support dédié pour les églises).

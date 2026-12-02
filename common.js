@@ -29,6 +29,8 @@
     themeId: 'mccs', theme: Object.assign({}, PALETTE),
     fontFamily: 'condensed', overlayPos: 'bottom', animStyle: 'slide', cardOpacity: 96,
     verseFont: 44, verseAlign: 'left', refColor: 'or', showTags: true, showVerseNumbers: true, verseGradient: true,
+    verseLeft: 80, verseRight: 80, verseY: 64, verseTopPx: 0, verseMaxH: 560, verseRefPad: 0,
+    verseBg: null, verseBgAlways: false,
     songFont: 64, songAlign: 'center', songGradient: true,
     logoMode: 'both', autoHide: 12
   };
@@ -49,6 +51,7 @@
 
   const DEFAULT_SETTINGS = {
     bibleV1: 'LSG1910', bibleV2: 'KJV1769', dual: false,
+    studioMode: true,
     speakerRole: 'ORATEUR DU JOUR',
     donation: 'Virement / IBAN • Sur place',
     syncTheme: true,
@@ -186,7 +189,7 @@
   function applyStateToLS(st) {
     if (!st || typeof st !== 'object') return;
     if (Array.isArray(st.hasLogos)) serverLogos = new Set(st.hasLogos);
-    ['style', 'programme', 'settings', 'live', 'media', 'corner', 'onboarded', 'chants', 'intervenants', 'conducteur', 'recentVerses', 'countdown', 'ticker', 'sermon', 'stageMsg', 'stageTimer', 'sites'].forEach(k => {
+    ['style', 'programme', 'settings', 'live', 'media', 'corner', 'layers', 'onboarded', 'chants', 'intervenants', 'conducteur', 'recentVerses', 'countdown', 'ticker', 'sermon', 'stageMsg', 'stageTimer', 'sites'].forEach(k => {
       if (k in st) ls.set('mccs.' + k, st[k]);
     });
   }

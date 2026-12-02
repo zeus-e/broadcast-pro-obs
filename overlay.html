@@ -22,6 +22,14 @@
   body{position:relative;font-family:var(--font);font-weight:800;font-stretch:condensed;color:var(--blanc)}
   /* fond factice UNIQUEMENT pour les moniteurs du dock (?bg=1) afin de visualiser la transparence */
   body.mock{background:repeating-conic-gradient(#3b3b3b 0 25%,#2d2d2d 0 50%) 0 0/60px 60px}
+  /* modes de sortie directe (?out=1&outBg=black|green|blue|theme) pour Vidéoprojecteur / ATEM */
+  html.out-fit{width:100vw;height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  html.out-fit body{flex:none;transform-origin:center center}
+  html.out-black,body.out-black{background:#000000 !important}
+  html.out-green,body.out-green{background:#00b140 !important}
+  html.out-blue,body.out-blue{background:#0047bb !important}
+  html.out-theme,body.out-theme{background:radial-gradient(circle at 50% 35%,var(--roi2) 0%,var(--nuit) 70%,#070a24 100%) !important}
+  body.out-green #grad,body.out-blue #grad{display:none !important}
 
   /* ---------- dégradé de protection bas d'écran ---------- */
   #grad{position:absolute;left:0;right:0;bottom:0;height:520px;opacity:0;transition:opacity .4s;
@@ -31,11 +39,15 @@
   .blk{position:absolute;opacity:0;pointer-events:none;transition:opacity .35s ease,transform .45s cubic-bezier(.2,.8,.2,1)}
   .blk.on,#verse.on,#song.on,#lower.on,#sticker.on{opacity:1;transform:none}
 
-  /* ---------- Versets : bas gauche, transparent ---------- */
-  #verse{left:80px;bottom:64px;width:1640px;max-height:620px;transform:translateY(28px);text-align:var(--verse-align);
+  /* ---------- Versets : bas gauche, transparent ou dans un cadre ---------- */
+  #verseBg{position:absolute;inset:0;width:1920px;height:1080px;object-fit:contain;z-index:3;opacity:0;pointer-events:none;transition:opacity .35s ease}
+  #verseBg.on{opacity:1}
+  #verse{left:var(--v-left,80px);right:var(--v-right,80px);bottom:var(--v-y,64px);max-height:var(--v-maxh,560px);overflow:hidden;transform:translateY(28px);text-align:var(--verse-align);
     font-size:44px;line-height:1.18;text-shadow:var(--shadow)}
-  #verse .ref{font-size:1.08em;font-weight:900;color:var(--ref-color);margin-bottom:.28em;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #verse .v{margin:.16em 0;font-weight:700;color:var(--blanc)}
+  body.verse-boxed #verse{top:var(--v-top,873px);bottom:auto}
+  #verse .ref{font-size:1.08em;font-weight:900;color:var(--ref-color);margin-bottom:.22em;padding-right:var(--v-refpad,0px);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #verse .v{margin:.12em 0;font-weight:700;color:var(--blanc)}
+  #verse .v:first-of-type{padding-right:var(--v-refpad,0px)}
   #verse .tag{color:var(--ref-color);font-weight:900;margin-right:.35em}
   #verse sup{color:var(--ref-color);font-size:.55em;font-weight:900;margin:0 .15em 0 .25em;vertical-align:.6em}
 
@@ -59,7 +71,7 @@
   body.anim-zoom .blk{transform:scale(.92)}
   body.anim-zoom .blk.on{transform:none}
   body.pos-top #grad{top:0;bottom:auto;background:linear-gradient(to bottom,rgba(var(--roi1-rgb),.85) 0%,rgba(var(--roi1-rgb),.35) 65%,transparent 100%)}
-  body.pos-top #verse{top:64px;bottom:auto}
+  body.pos-top #verse{top:var(--v-y,64px);bottom:auto}
   body.pos-top #song{top:70px;bottom:auto}
   body.pos-top #lower{top:70px;bottom:auto}
   body.pos-top #cdownBadge{top:auto;bottom:76px}
@@ -76,12 +88,17 @@
   #media.on{opacity:1} #media.opaque{background:#141A5E}
   #media img,#media video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
   #media.cover img,#media.cover video{object-fit:cover}
-  #grad,#verse,#song,#lower{z-index:2}
+  #grad{z-index:2}
+  #verse,#song,#lower{z-index:4}
+  #layersBack,#layersFront{position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none;overflow:hidden}
+  #layersBack{z-index:2}
+  #layersFront{z-index:5}
+  .lay-item{position:absolute;height:auto;object-fit:contain;pointer-events:none;transition:opacity .2s ease}
 
   /* ---------- Visuels PNG 16:9 transparents (badges + logo coin permanent) ---------- */
   img.ovr{position:absolute;inset:0;width:1920px;height:1080px;object-fit:contain;pointer-events:none}
   #sticker{z-index:3;transform:translateX(-80px)}
-  #corner{z-index:4;opacity:0;transition:opacity .35s ease}
+  #corner{z-index:5;opacity:0;transition:opacity .35s ease}
   #corner.on{opacity:1}
   #demoMark{display:none;position:absolute;right:36px;bottom:24px;z-index:9;background:rgba(20,26,94,.82);color:#F5D033;
     border:2px solid #F5D033;border-radius:999px;padding:6px 18px;font-size:22px;letter-spacing:.05em}
@@ -101,9 +118,12 @@
 <body>
 <div id="media"><img id="mediaImg" alt=""><video id="mediaVid" playsinline></video></div>
 <div id="grad"></div>
+<img id="verseBg" alt="">
+<div id="layersBack"></div>
 <div id="verse" class="blk"></div>
 <div id="song" class="blk"></div>
 <div id="lower" class="blk"><div class="wrap"><div class="pill"></div><div class="card"><div class="logos"></div><div class="txt"><div class="title"></div><div class="rule"></div><div class="sub"></div></div><img class="qr" alt=""></div></div></div>
+<div id="layersFront"></div>
 <img id="sticker" class="blk ovr" alt="">
 <img id="corner" class="ovr" alt="">
 <div id="cdownBadge"></div>
@@ -117,8 +137,31 @@
   'use strict';
   const q = new URLSearchParams(location.search);
   const TARGET = q.get('target') || 'live';
+  const OUT_MODE = q.get('out') === '1' || !!q.get('outBg');
+  const OUT_FIT = q.get('fit') === '1';
   const SHOW = (q.get('show') || 'lower,verse,song,sticker,corner,media').split(',').map(s => s.trim());
   if (q.get('bg') === '1') document.body.classList.add('mock');
+  function applyOutBg(mode) {
+    if (!OUT_MODE && !mode) return;
+    const m = ['black', 'green', 'blue', 'theme'].includes(mode) ? mode : 'black';
+    ['out-black', 'out-green', 'out-blue', 'out-theme'].forEach(c => {
+      document.documentElement.classList.remove(c);
+      document.body.classList.remove(c);
+    });
+    document.documentElement.classList.add('out-' + m);
+    document.body.classList.add('out-' + m);
+  }
+  function fitOutputViewport() {
+    if (!OUT_FIT) return;
+    document.documentElement.classList.add('out-fit');
+    const sc = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
+    document.body.style.transform = 'scale(' + sc + ')';
+  }
+  if (OUT_MODE) applyOutBg(q.get('outBg') || 'black');
+  if (OUT_FIT) {
+    window.addEventListener('resize', fitOutputViewport);
+    fitOutputViewport();
+  }
 
   const $ = id => document.getElementById(id);
   const els = { verse: $('verse'), song: $('song'), lower: $('lower'), sticker: $('sticker') };
@@ -175,11 +218,32 @@
     r.setProperty('--song-align', style.songAlign === 'left' ? 'left' : 'center');
     const op = Math.max(0.5, Math.min(1, (+style.cardOpacity || 96) / 100));
     r.setProperty('--card-bg', hexToRgba(th.nuit, op));
+    r.setProperty('--v-left', Math.max(20, Math.min(1600, Number(style.verseLeft != null ? style.verseLeft : 80))) + 'px');
+    r.setProperty('--v-right', Math.max(10, Math.min(1600, Number(style.verseRight != null ? style.verseRight : 80))) + 'px');
+    r.setProperty('--v-y', Math.max(10, Math.min(800, Number(style.verseY != null ? style.verseY : 64))) + 'px');
+    const vTop = Number(style.verseTopPx || 0);
+    document.body.classList.toggle('verse-boxed', vTop > 0);
+    if (vTop > 0) r.setProperty('--v-top', Math.max(10, Math.min(980, vTop)) + 'px');
+    r.setProperty('--v-maxh', Math.max(80, Math.min(900, Number(style.verseMaxH || 560))) + 'px');
+    r.setProperty('--v-refpad', Math.max(0, Math.min(900, Number(style.verseRefPad || 0))) + 'px');
     document.body.classList.toggle('pos-top', style.overlayPos === 'top');
     document.body.classList.remove('anim-fade', 'anim-zoom');
     if (style.animStyle === 'fade') document.body.classList.add('anim-fade');
     else if (style.animStyle === 'zoom') document.body.classList.add('anim-zoom');
+    syncVerseBg();
     if (current) render(current, true);
+  }
+  let verseBgTok = 0;
+  async function syncVerseBg() {
+    const vb = $('verseBg'), tok = ++verseBgTok; if (!vb) return;
+    const item = style.verseBg;
+    if (!item || !SHOW.includes('verse')) { vb.classList.remove('on'); return; }
+    const url = await MCCS.visuelURL(item);
+    if (tok !== verseBgTok || !url) { if (tok === verseBgTok) vb.classList.remove('on'); return; }
+    if (vb.dataset.url !== url) { vb.dataset.url = url; await loadImg(vb, url); }
+    if (tok !== verseBgTok) return;
+    const showNow = !!style.verseBgAlways || (current && current.kind === 'verse');
+    vb.classList.toggle('on', showNow);
   }
   async function checkDemo() {
     if ($('demoMark')) $('demoMark').style.display = 'none';
@@ -196,6 +260,7 @@
     let was = false;
     Object.values(els).forEach(e => { if (e.classList.contains('on')) was = true; e.classList.remove('on'); });
     $('grad').classList.remove('on');
+    if ($('verseBg') && !style.verseBgAlways) $('verseBg').classList.remove('on');
     return was;
   }
 
@@ -227,15 +292,23 @@
           v.parts.map(pt => (nums ? '<sup>' + pt.n + '</sup>' : '') + MCCS.esc(pt.t)).join(' ') + '</p>';
       });
       e.innerHTML = h;
-      MCCS.fitFont(e, style.verseFont, 20, 600);
-      $('grad').classList.toggle('on', !!style.verseGradient);
+      const maxH = Math.max(80, Math.min(900, Number(style.verseMaxH || 560)));
+      MCCS.fitFont(e, style.verseFont, 14, maxH);
+      const g = $('grad');
+      const vL = Number(style.verseLeft != null ? style.verseLeft : 80);
+      const vR = Number(style.verseRight != null ? style.verseRight : 80);
+      g.style.left = vL > 140 ? Math.max(0, vL - 40) + 'px' : '0';
+      g.style.right = vR > 140 ? Math.max(0, vR - 40) + 'px' : '0';
+      g.classList.toggle('on', !!style.verseGradient && !style.verseBg);
+      syncVerseBg();
       showEl(e);
     }
     else if (p.kind === 'song') {
       const e = els.song;
       e.innerHTML = (p.lines || []).map(l => '<div class="l">' + MCCS.esc(l) + '</div>').join('');
       MCCS.fitFont(e, style.songFont, 28, 420);
-      $('grad').classList.toggle('on', !!style.songGradient);
+      const g = $('grad'); g.style.left = '0'; g.style.right = '0';
+      g.classList.toggle('on', !!style.songGradient);
       showEl(e);
     }
     else if (p.kind === 'lower') {
@@ -313,14 +386,56 @@
     }
   }
 
+  let layersTok = 0;
+  async function renderLayers(list) {
+    const back = $('layersBack'), front = $('layersFront'), tok = ++layersTok;
+    if (!back || !front) return;
+    const allow = SHOW.includes('layers') || SHOW.includes('sticker') || SHOW.includes('media');
+    const arr = allow && Array.isArray(list) ? list.filter(x => x && x.visible !== false) : [];
+    const resolved = await Promise.all(arr.map(async item => {
+      let url = '';
+      if (item.srcType === 'media' && item.rel) url = '/media/' + item.rel.split('/').map(encodeURIComponent).join('/');
+      else if (item.srcType === 'visuel' && item.vis) url = (await MCCS.visuelURL(item.vis)) || '';
+      return { item, url };
+    }));
+    if (tok !== layersTok) return;
+    const byId = new Map();
+    [back, front].forEach(c => c.querySelectorAll('.lay-item').forEach(el => byId.set(el.dataset.lid, el)));
+    const keep = new Set();
+    resolved.forEach(({ item, url }, idx) => {
+      if (!url) return;
+      keep.add(item.id);
+      let el = byId.get(item.id);
+      if (!el || el.dataset.src !== url) {
+        if (el) el.remove();
+        el = document.createElement('img');
+        el.className = 'lay-item';
+        el.alt = '';
+        el.dataset.lid = item.id;
+        el.dataset.src = url;
+        el.src = url;
+      }
+      el.style.left = Math.max(-50, Math.min(120, Number(item.x) || 0)) + '%';
+      el.style.top = Math.max(-50, Math.min(120, Number(item.y) || 0)) + '%';
+      el.style.width = Math.max(2, Math.min(150, Number(item.w) || 20)) + '%';
+      el.style.opacity = Math.max(0.05, Math.min(1, (item.opacity != null ? Number(item.opacity) : 100) / 100));
+      el.style.zIndex = String(idx + 1);
+      const targetBox = item.behind === false ? front : back;
+      targetBox.appendChild(el);
+    });
+    byId.forEach((el, id) => { if (!keep.has(id)) el.remove(); });
+  }
+
   /* ---------- Messages ---------- */
   MCCS.on(m => {
     if (m.t === 'style') return applyStyle();
     if (m.t === 'licence') return checkDemo();
     if (m.t === 'logos') { Object.keys(logoCache).forEach(k => delete logoCache[k]); return current && render(current, true); }
     if (m.t === 'corner') return renderCorner(m.payload);
+    if (m.t === 'layers') { if (Array.isArray(m.payload)) MCCS.ls.set('mccs.layers', m.payload); return renderLayers(m.payload || MCCS.ls.get('mccs.layers', [])); }
     if (m.t === 'countdown') { if (m.payload) MCCS.ls.set('mccs.countdown', m.payload); return renderCountdown(m.payload || MCCS.ls.get('mccs.countdown', null)); }
     if (m.t === 'ticker') { if (m.payload) MCCS.ls.set('mccs.ticker', m.payload); return renderTicker(m.payload || MCCS.ls.get('mccs.ticker', null)); }
+    if (m.t === 'output' && OUT_MODE && m.payload && m.payload.bg) return applyOutBg(m.payload.bg);
     if (m.target && m.target !== TARGET) return;
     if (m.t === 'media') return renderMedia(m.payload);
     if (m.t === 'show') render(Object.assign({ at: Date.now() }, m.payload));
@@ -342,9 +457,13 @@
   (async function boot() {
     await MCCS.loadServerState();
     applyStyle();
+    if (OUT_MODE) {
+      try { const os = await (await fetch('/api/output-status', { cache: 'no-store' })).json(); if (os && os.bg) applyOutBg(os.bg); } catch (e) {}
+    }
     checkDemo();
     const savedCorner = MCCS.ls.get('mccs.corner', null);
     if (savedCorner) renderCorner(savedCorner);
+    renderLayers(MCCS.ls.get('mccs.layers', []));
     renderCountdown(MCCS.ls.get('mccs.countdown', null));
     renderTicker(MCCS.ls.get('mccs.ticker', null));
     if (TARGET === 'live') {                       // reprise après rechargement de la source
