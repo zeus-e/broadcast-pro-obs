@@ -107,13 +107,18 @@ def verify_key(key_str: str) -> dict:
 
 def status() -> dict:
     mid = machine_id()
-    if not LICENCE_FILE.exists():
-        return {"active": False, "mode": "DEMO", "machineId": mid, "info": None, "error": ""}
-    raw = LICENCE_FILE.read_text(encoding="utf-8", errors="ignore").strip()
-    res = verify_key(raw)
-    if res["valid"]:
-        return {"active": True, "mode": "PRO", "machineId": mid, "info": res["info"], "error": ""}
-    return {"active": False, "mode": "DEMO", "machineId": mid, "info": None, "error": res["error"]}
+    if LICENCE_FILE.exists():
+        raw = LICENCE_FILE.read_text(encoding="utf-8", errors="ignore").strip()
+        res = verify_key(raw)
+        if res["valid"]:
+            return {"active": True, "mode": "OPEN_SOURCE", "machineId": mid, "info": res["info"], "error": ""}
+    return {
+        "active": True,
+        "mode": "OPEN_SOURCE",
+        "machineId": mid,
+        "info": {"eglise": "Édition Gratuite & Open Source (MIT)", "ville": "", "exp": "PERMANENT"},
+        "error": "",
+    }
 
 
 def activate(key_str: str) -> dict:

@@ -298,7 +298,7 @@
     <button data-st="1">🏛 Thème &amp; Logos</button>
     <button data-st="2">🎙 Micro IA</button>
     <button data-st="3">⚙ OBS &amp; Profil</button>
-    <button data-st="4">🔑 Licence</button>
+    <button data-st="4">📄 Licence MIT</button>
   </div>
 
   <div class="subpane on" id="st0">
@@ -380,10 +380,10 @@
   </div>
 
   <div class="subpane" id="st4">
-    <h4>Licence MCCS Broadcast Pro</h4>
+    <h4>Broadcast Pro — Édition Gratuite &amp; Open Source</h4>
     <div class="card">
-      <div class="mut">Statut : <b id="licStatusTxt">—</b> · ID Poste : <code id="licMid">—</code></div>
-      <div class="row" style="margin-top:5px"><input id="licKeyInput" placeholder="Collez la clé MCCS1-…"><button id="btnLicAct" class="fix go">Activer</button></div>
+      <div class="mut">Statut : <b id="licStatusTxt">ACTIF (100 % gratuit — Licence MIT)</b> · ID Poste : <code id="licMid">—</code></div>
+      <div class="mut" style="margin-top:6px">Toutes les fonctionnalités (Double Bible, OBS WebSocket, Mode Tablette Wi-Fi, Retour Scène, Voix IA hors ligne, Export Programme HD) sont libres, sans clé requise et sans filigrane.</div>
       <div class="mut" id="licMsg"></div>
     </div>
   </div>
@@ -447,17 +447,6 @@
     <input id="obAddr" placeholder="Adresse complète" style="margin-top:4px">
     <label class="col" style="margin-top:6px">Thème couleur<select id="obTheme"></select></label>
     <div class="row" style="margin-top:10px"><button id="obSave" class="go">Enregistrer &amp; démarrer</button><button id="obSkip">Passer</button></div>
-  </div>
-</div>
-
-<div id="licModal">
-  <div class="box">
-    <h4 style="margin-top:0">Activation — MCCS Broadcast Pro</h4>
-    <p class="mut">Entrez la clé de licence de votre église, ou testez librement en mode Démo (un bandeau discret s'affiche sur les sorties tant que la licence n'est pas activée).</p>
-    <div class="mut">ID de ce poste : <code id="modMid">—</code></div>
-    <div class="row" style="margin:8px 0"><input id="modKey" placeholder="MCCS1-…"></div>
-    <div class="mut" id="modErr" style="color:#ff8080"></div>
-    <div class="row" style="margin-top:8px"><button id="modAct" class="go">Activer la licence</button><button id="modDemo">Tester en mode Démo</button></div>
   </div>
 </div>
 
@@ -1426,36 +1415,19 @@
     catch (e) { $('obsMsg').textContent = 'URL : ' + u; toast('URL affichée ci-dessus.'); }
   });
 
-  /* ---------- Licence hors ligne ---------- */
+  /* ---------- État Open Source gratuit ---------- */
   function renderLicence(d) {
     const pill = $('licPill');
-    $('licMid').textContent = $('modMid').textContent = d.machineId || '—';
-    if (d.active && d.info) {
-      pill.textContent = 'PRO • ' + (d.info.eglise || ''); pill.className = 'badge ok';
-      $('licStatusTxt').textContent = 'ACTIVÉE (' + d.info.eglise + (d.info.ville ? ' — ' + d.info.ville : '') + ' · ' + d.info.exp + ')';
-      $('licModal').classList.remove('on');
-    } else {
-      pill.textContent = 'DÉMO — Activer'; pill.className = 'badge err';
-      $('licStatusTxt').textContent = 'MODE DÉMO (non activée)';
-      if (!sessionStorage.getItem('mccs.demoOk')) $('licModal').classList.add('on');
-    }
+    $('licMid').textContent = (d && d.machineId) || '—';
+    pill.textContent = 'GRATUIT • MIT';
+    pill.className = 'badge ok';
+    $('licStatusTxt').textContent = 'ACTIF — Édition Gratuite & Open Source (Licence MIT)';
+    if ($('licModal')) $('licModal').classList.remove('on');
   }
   async function loadLicence() {
-    try { const r = await fetch('/api/licence', { cache: 'no-store' }); if (r.ok) renderLicence(await r.json()); } catch (e) {}
+    try { const r = await fetch('/api/licence', { cache: 'no-store' }); if (r.ok) renderLicence(await r.json()); } catch (e) { renderLicence({}); }
   }
-  async function submitLicense(key, errEl) {
-    try {
-      const r = await fetch('/api/licence', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key }) });
-      const d = await r.json();
-      renderLicence(d);
-      if (d.ok) { errEl.textContent = 'Licence activée avec succès !'; MCCS.send({ t: 'licence' }); }
-      else errEl.textContent = d.error || 'Clé invalide.';
-    } catch (e) { errEl.textContent = 'Serveur local requis.'; }
-  }
-  $('licPill').onclick = () => { showTab(4); document.querySelector('#subtabs button[data-st="4"]').click(); $('licKeyInput').focus(); };
-  $('btnLicAct').onclick = () => submitLicense($('licKeyInput').value, $('licMsg'));
-  $('modAct').onclick = () => submitLicense($('modKey').value, $('modErr'));
-  $('modDemo').onclick = () => { sessionStorage.setItem('mccs.demoOk', '1'); $('licModal').classList.remove('on'); };
+  $('licPill').onclick = () => { showTab(4); document.querySelector('#subtabs button[data-st="4"]').click(); };
 
   /* ---------------------------------------------------------------------
      Reconnaissance vocale 100 % hors ligne (Whisper tiny + repli pont Python)

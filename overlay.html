@@ -182,11 +182,7 @@
     if (current) render(current, true);
   }
   async function checkDemo() {
-    if (TARGET !== 'live') return;
-    try {
-      const r = await fetch('/api/licence', { cache: 'no-store' });
-      if (r.ok) { const d = await r.json(); $('demoMark').style.display = d.active ? 'none' : 'block'; }
-    } catch (e) {}
+    if ($('demoMark')) $('demoMark').style.display = 'none';
   }
 
   async function logo(key) {

@@ -32,8 +32,7 @@ CLIENT_README = """# MCCS Broadcast Pro — Guide d'installation rapide
 
 1. Extrayez tout le dossier sur le PC (ex. C:\\MCCS_Broadcast_Pro\\).
 2. Double-cliquez sur **MCCS_Broadcast_Pro.exe** (aucune installation requise).
-3. Au premier démarrage :
-   - Entrez votre clé de licence (ou cliquez sur **Tester en mode Démo**).
+3. Au premier démarrage (100 % gratuit et Open Source) :
    - Remplissez l'assistant rapide avec le nom, l'adresse et les couleurs de votre église.
 4. **OBS Studio** : onglet **Réglages** → **⚙ OBS & Profil** → cliquez sur **Installer les scènes dans OBS** (OBS fermé).
 5. **Vos Bibles (.bib)** : onglet **Parole** → **Importer des Bibles (.bib / .json)** (LSG 1910 et KJV 1769 sont déjà incluses).
