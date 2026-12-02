@@ -349,4 +349,8 @@ $('refInput').addEventListener('keydown', async e => {
   if (q === lastQuery && preview && preview.kind === 'verse') goLive();     // 2ᵉ Entrée = antenne
   else { lastQuery = q; await runSearch(q); }
 });
+if ($('btnBibClose')) $('btnBibClose').onclick = () => {
+  if (typeof closeVerseNow === 'function') closeVerseNow(); else clearLive();
+  document.querySelectorAll('#verseList .sel').forEach(el => el.classList.remove('sel'));
+};
 

@@ -123,8 +123,16 @@ function clearLive() {
   if (live) {
     live = null; MCCS.ls.set('mccs.live', null);
     MCCS.send({ t: 'clear', target: 'live' }, { live: null });
+    if (S.studioMode === false && preview) setPreview(null, { noLive: true });
     refreshInfo();
   } else if (liveMedia) clearMedia();
+}
+function closeVerseNow() {
+  if (SESSION.role !== 'operator') return;
+  if (live && live.kind === 'verse') clearLive();
+  else if (live) clearLive();
+  if (preview && preview.kind === 'verse') setPreview(null, { noLive: true });
+  refreshInfo();
 }
 MCCS.on(m => {
   if (m.t === 'hello' && m.target === 'preview') {

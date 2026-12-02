@@ -42,12 +42,20 @@
   /* ---------- Versets : bas gauche, transparent ou dans un cadre ---------- */
   #verseBg{position:absolute;inset:0;width:1920px;height:1080px;object-fit:contain;z-index:3;opacity:0;pointer-events:none;transition:opacity .35s ease}
   #verseBg.on{opacity:1}
-  #verse{left:var(--v-left,80px);right:var(--v-right,80px);bottom:var(--v-y,64px);max-height:var(--v-maxh,560px);overflow:hidden;transform:translateY(28px);text-align:var(--verse-align);
+  #verse{left:var(--v-left,80px);right:var(--v-right,80px);bottom:var(--v-y,64px);max-height:var(--v-maxh,560px);overflow:hidden;word-wrap:break-word;transform:translateY(28px);text-align:var(--verse-align);
     font-size:44px;line-height:1.18;text-shadow:var(--shadow)}
-  body.verse-boxed #verse{top:var(--v-top,873px);bottom:auto}
-  #verse .ref{font-size:1.08em;font-weight:900;color:var(--ref-color);margin-bottom:.22em;padding-right:var(--v-refpad,0px);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body.verse-boxed #verse{top:var(--v-top,873px);bottom:auto;height:auto}
+  body.verse-boxed #verse::before{content:'';float:right;width:var(--v-refpad,0px);height:64px;pointer-events:none}
+  body.verse-boxed #verse.cols2::before,body.verse-boxed #verse.cols3::before{display:none}
+  #verse .ref{font-size:1.08em;font-weight:900;color:var(--ref-color);margin-bottom:.22em;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #verse .v{margin:.12em 0;font-weight:700;color:var(--blanc)}
-  #verse .v:first-of-type{padding-right:var(--v-refpad,0px)}
+  #verse.compact{line-height:1.06}
+  #verse.compact .ref{margin-bottom:.08em}
+  #verse.compact .v{margin:.05em 0}
+  #verse.cols2{column-count:2;column-gap:26px}
+  #verse.cols3{column-count:3;column-gap:20px}
+  #verse.cols2 .ref,#verse.cols3 .ref{column-span:all;padding-right:var(--v-refpad,0px)}
+  body.has-refpad #verse.cols2 .ref,body.has-refpad #verse.cols3 .ref{min-height:60px}
   #verse .tag{color:var(--ref-color);font-weight:900;margin-right:.35em}
   #verse sup{color:var(--ref-color);font-size:.55em;font-weight:900;margin:0 .15em 0 .25em;vertical-align:.6em}
 
@@ -225,7 +233,9 @@
     document.body.classList.toggle('verse-boxed', vTop > 0);
     if (vTop > 0) r.setProperty('--v-top', Math.max(10, Math.min(980, vTop)) + 'px');
     r.setProperty('--v-maxh', Math.max(80, Math.min(900, Number(style.verseMaxH || 560))) + 'px');
-    r.setProperty('--v-refpad', Math.max(0, Math.min(900, Number(style.verseRefPad || 0))) + 'px');
+    const vRefPad = Math.max(0, Math.min(900, Number(style.verseRefPad || 0)));
+    r.setProperty('--v-refpad', vRefPad + 'px');
+    document.body.classList.toggle('has-refpad', vRefPad > 0);
     document.body.classList.toggle('pos-top', style.overlayPos === 'top');
     document.body.classList.remove('anim-fade', 'anim-zoom');
     if (style.animStyle === 'fade') document.body.classList.add('anim-fade');
@@ -274,6 +284,34 @@
       if (el.complete) fin(); else setTimeout(fin, 250);
     });
   }
+  function fitVerseToBox(el, startPx, maxH) {
+    const tryShrink = (hi, lo) => {
+      let sz = hi;
+      el.style.fontSize = sz + 'px';
+      while ((el.scrollHeight > maxH + 1 || el.scrollWidth > el.clientWidth + 1) && sz > lo) {
+        sz -= (sz > 22 ? 2 : 1);
+        el.style.fontSize = sz + 'px';
+      }
+      return el.scrollHeight <= maxH + 1 && el.scrollWidth <= el.clientWidth + 1;
+    };
+    el.classList.remove('compact', 'cols2', 'cols3');
+    el.style.maxHeight = maxH + 'px';
+    const hi = Math.max(14, Number(startPx || 42));
+    if (tryShrink(hi, Math.min(hi, 20))) return;
+    el.classList.add('compact');
+    if (tryShrink(Math.min(hi, 20), 14)) return;
+    if (el.clientWidth >= 680) {
+      el.classList.add('cols2');
+      if (tryShrink(Math.min(hi, 24), 10)) return;
+      if (el.clientWidth >= 1000) {
+        el.classList.remove('cols2');
+        el.classList.add('cols3');
+        tryShrink(14, 8);
+        return;
+      }
+    }
+    tryShrink(14, 8);
+  }
   async function render(p, instant) {
     const my = ++token;
     const was = hideAll();
@@ -293,7 +331,7 @@
       });
       e.innerHTML = h;
       const maxH = Math.max(80, Math.min(900, Number(style.verseMaxH || 560)));
-      MCCS.fitFont(e, style.verseFont, 14, maxH);
+      fitVerseToBox(e, style.verseFont, maxH);
       const g = $('grad');
       const vL = Number(style.verseLeft != null ? style.verseLeft : 80);
       const vR = Number(style.verseRight != null ? style.verseRight : 80);
