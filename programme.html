@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Programme de la semaine — Régie culte MCCS (1920×1080)</title>
+<!--
+  Source Navigateur OBS :  http://localhost:8800/programme.html   largeur 1920 · hauteur 1080
+  Modifiable en plein direct depuis l'onglet « Programme Live » du dock (aucun rechargement).
+  Hors OBS (navigateur normal), une barre d'outils « Exporter en PNG » apparaît en haut à droite.
+-->
+<style>
+  html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#141A5E}
+  #stage{
+    --nuit:#141A5E; --roi1:#0B1D6E; --roi2:#15329C; --indigo:#2A175E; --or:#F5D033; --or-deg:#D4AF37; --blanc:#FFFFFF; --k:1;
+    position:absolute;left:0;top:0;width:1920px;height:1080px;overflow:hidden;transform-origin:0 0;
+    font-family:'Bahnschrift Condensed','Bahnschrift','Arial Narrow','Roboto Condensed','Helvetica Neue',Arial,sans-serif;
+    font-weight:800;color:var(--blanc);background:linear-gradient(135deg,var(--roi1),var(--roi2))
+  }
+  :where(#stage) *{box-sizing:border-box;margin:0;padding:0}
+  #bg{position:absolute;inset:0;background-size:cover;background-position:center}
+  #veil{position:absolute;inset:0;background:linear-gradient(135deg,var(--roi1) 0%,var(--roi2) 100%)}
+  #veil.photo{opacity:.86}
+
+  #org{position:absolute;left:80px;top:46px;line-height:1.08;text-transform:uppercase;letter-spacing:.02em}
+  #org .l0{font-size:46px;font-weight:900}
+  #org .l1,#org .l2{font-size:30px;font-weight:700}
+  #org .rule{height:6px;margin-top:12px;border-radius:3px;background:linear-gradient(90deg,var(--or-deg),var(--or))}
+  #icons{position:absolute;right:80px;top:46px;display:flex;gap:18px}
+  #icons img{width:88px;height:88px;object-fit:contain}
+
+  #title{position:absolute;left:0;right:0;top:205px;text-align:center;font-size:122px;font-weight:900;line-height:1;letter-spacing:.01em;text-transform:uppercase}
+  #theme{position:absolute;left:210px;right:210px;top:342px;text-align:center;color:var(--or);font-size:44px;font-weight:800;line-height:1.1;text-transform:uppercase}
+  #themebar{position:absolute;left:50%;top:424px;width:860px;height:8px;margin-left:-430px;border-radius:4px;background:var(--or)}
+
+  #grid{position:absolute;left:100px;right:100px;top:482px;height:410px;display:flex;flex-direction:column;justify-content:center;gap:calc(34px * var(--k));padding-top:22px}
+  .row{display:flex;justify-content:center;gap:42px;flex:0 1 auto}
+  .card{position:relative;width:520px;min-height:calc(150px * var(--k));padding:calc(40px * var(--k)) 24px calc(18px * var(--k));border-radius:30px;
+    background:var(--nuit);border:4px solid var(--roi2);text-align:center;display:flex;flex-direction:column;justify-content:center;gap:calc(6px * var(--k))}
+  .card .pill{position:absolute;left:50%;top:0;transform:translate(-50%,-50%);background:var(--indigo);color:var(--blanc);border:3px solid var(--roi2);
+    border-radius:999px;padding:calc(5px * var(--k)) calc(40px * var(--k)) calc(3px * var(--k));font-size:calc(38px * var(--k));font-weight:900;letter-spacing:.08em;white-space:nowrap;text-transform:uppercase}
+  .card .evt{font-size:calc(40px * var(--k));font-weight:900;color:var(--blanc);text-transform:uppercase;line-height:1.05}
+  .card .sep{width:120px;height:4px;margin:0 auto;border-radius:2px;background:linear-gradient(90deg,var(--or-deg),var(--or))}
+  .card .time{font-size:calc(46px * var(--k));font-weight:900;color:var(--or);line-height:1.05}
+
+  #foot{position:absolute;left:0;right:0;bottom:36px;height:136px;display:flex;align-items:center;justify-content:center}
+  #addr{position:relative;min-width:1100px;height:84px;padding:0 120px;display:flex;align-items:center;justify-content:center;border-radius:42px;
+    background:var(--nuit);border:4px solid transparent;
+    background:linear-gradient(var(--nuit),var(--nuit)) padding-box,linear-gradient(90deg,var(--or-deg),var(--or)) border-box;
+    font-size:44px;font-weight:900;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap}
+  #foot img{position:absolute;top:50%;height:136px;width:auto;transform:translateY(-50%);object-fit:contain}
+  #logoL{left:calc(50% - 735px)} #logoR{right:calc(50% - 735px)}
+
+  /* compte à rebours avant-culte */
+  #cdownPill{display:none;position:absolute;left:50%;top:46px;transform:translateX(-50%);z-index:4;
+    background:var(--indigo);color:var(--or);border:4px solid var(--or-deg);border-radius:999px;
+    padding:10px 36px 8px;font-size:36px;font-weight:900;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;
+    box-shadow:0 8px 24px rgba(11,29,110,.5)}
+  #cdownPill.on{display:block}
+
+  /* barre d'outils (hors OBS uniquement) */
+  #tools{position:fixed;right:12px;bottom:12px;z-index:9;display:none;gap:8px;font:600 14px Arial,sans-serif}
+  #tools button{background:#F5D033;color:#141A5E;border:0;border-radius:8px;padding:10px 16px;font-weight:700;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"></div><div id="veil"></div>
+  <div id="org"></div>
+  <div id="icons"></div>
+  <div id="cdownPill"></div>
+  <div id="title"></div>
+  <div id="theme"></div>
+  <div id="themebar"></div>
+  <div id="grid"></div>
+  <div id="foot"><img id="logoL" alt=""><div id="addr"></div><img id="logoR" alt=""></div>
+</div>
+<div id="tools"><button id="btnPng">Exporter en PNG</button></div>
+
+<script src="common.js"></script>
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const q = new URLSearchParams(location.search);
+  const inOBS = !!window.obsstudio;
+  let data = MCCS.getProgramme(), assets = {}, rendered = false;
+
+  function fit() {
+    const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+    $('stage').style.transform = Math.abs(s - 1) < 0.001 ? 'none' : 'scale(' + s + ')';
+  }
+
+  async function loadAssets() {
+    const keys = ['fow', 'mccs', 'icon1', 'icon2', 'icon3', 'bg'];
+    const vals = await Promise.all(keys.map(k => MCCS.logoURL(k, { dataURL: true })));
+    keys.forEach((k, i) => assets[k] = vals[i]);
+    $('logoL').src = assets.fow; $('logoR').src = assets.mccs;
+    $('icons').innerHTML = ['icon1', 'icon2', 'icon3'].map(k => '<img alt="" src="' + assets[k] + '">').join('');
+    $('bg').style.backgroundImage = assets.bg ? 'url("' + assets.bg + '")' : 'none';
+    $('veil').classList.toggle('photo', !!assets.bg);
+  }
+
+  function render() {
+    MCCS.applyThemeVars($('stage'), MCCS.getTheme());
+    const d = data, E = MCCS.esc;
+    const o = d.orgLines || [];
+    $('org').innerHTML = '<div class="l0">' + E(o[0] || '') + '</div><div class="l1">' + E(o[1] || '') + '</div><div class="l2">' + E(o[2] || '') + '</div><div class="rule"></div>';
+    $('title').textContent = d.title || '';
+    $('theme').textContent = d.theme || '';
+    $('themebar').style.display = d.theme ? '' : 'none';
+    $('addr').textContent = d.address || '';
+    const days = d.days || [], rows = [];
+    for (let i = 0; i < days.length; i += 3) rows.push(days.slice(i, i + 3));
+    $('grid').style.setProperty('--k', [1.12, 1.0, 0.82, 0.66, 0.55][Math.min(Math.max(rows.length, 1), 5) - 1]);
+    $('grid').innerHTML = rows.map(r => '<div class="row">' + r.map(x =>
+      '<div class="card"><div class="pill">' + E(x.day || '') + '</div><div class="evt">' + E(x.title || '') + '</div>' +
+      (x.time ? '<div class="sep"></div><div class="time">' + E(x.time) + '</div>' : '') + '</div>').join('') + '</div>').join('');
+    // la variable --k est lue par .card : on la propage à #stage pour qu'elle soit aussi sérialisée à l'export
+    $('stage').style.setProperty('--k', $('grid').style.getPropertyValue('--k'));
+    rendered = true;
+  }
+
+  /* ---------- Export PNG 1920×1080 (sans dépendance, hors ligne) ---------- */
+  async function exportBlob() {
+    await loadAssets(); render();
+    const stage = $('stage'), clone = stage.cloneNode(true);
+    clone.style.transform = 'none';
+    let css = '';
+    for (const sheet of document.styleSheets) { try { for (const r of sheet.cssRules) css += r.cssText + '\n'; } catch (e) {} }
+    css = css.replace(/\]\]>/g, ']]]]><![CDATA[>');
+    const xml = new XMLSerializer().serializeToString(clone);
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080"><foreignObject x="0" y="0" width="1920" height="1080">' +
+      '<div xmlns="http://www.w3.org/1999/xhtml" style="width:1920px;height:1080px"><style><![CDATA[' + css + ']]></style>' + xml + '</div></foreignObject></svg>';
+    const img = new Image();
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    await img.decode();
+    const cv = document.createElement('canvas'); cv.width = 1920; cv.height = 1080;
+    cv.getContext('2d').drawImage(img, 0, 0);
+    return new Promise((res, rej) => cv.toBlob(b => b ? res(b) : rej(new Error('Export PNG impossible')), 'image/png'));
+  }
+  async function exportPNG() {
+    const blob = await exportBlob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const slug = (data.orgLines && data.orgLines[0] ? data.orgLines[0] : 'eglise').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    a.download = 'programme-de-la-semaine-' + (slug || 'eglise') + '.png';
+    document.body.appendChild(a); a.click(); a.remove();
+    return blob;
+  }
+  window.exportProgrammeBlob = exportBlob;   // utilisé par le dock (iframe invisible)
+  window.exportProgrammePNG = exportPNG;
+
+  let cdTimer = null;
+  function renderCountdown() {
+    const cd = MCCS.ls.get('mccs.countdown', null), el = $('cdownPill');
+    clearInterval(cdTimer); cdTimer = null;
+    if (!cd || !cd.running || !cd.onProgramme || !cd.endAt) { el.classList.remove('on'); return; }
+    const tick = () => {
+      const s = Math.max(0, Math.ceil((cd.endAt - Date.now()) / 1000));
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+      const fmt = (h ? String(h).padStart(2, '0') + ':' : '') + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+      el.textContent = (cd.label ? cd.label + ' ' : '') + fmt;
+      el.classList.add('on');
+      if (s <= 0 && cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+    };
+    tick();
+    cdTimer = setInterval(tick, 500);
+  }
+
+  /* ---------- Temps réel ---------- */
+  MCCS.on(m => {
+    if (m.t === 'programme') { data = m.data || MCCS.getProgramme(); render(); }
+    else if (m.t === 'style') render();
+    else if (m.t === 'logos') loadAssets();
+    else if (m.t === 'countdown') { if (m.payload) MCCS.ls.set('mccs.countdown', m.payload); renderCountdown(); }
+  });
+  window.addEventListener('resize', fit);
+  window.addEventListener('storage', e => {
+    if (e.key === 'mccs.programme') { data = MCCS.getProgramme(); render(); }
+    if (e.key === 'mccs.countdown') renderCountdown();
+  });
+
+  fit();
+  (async function boot() {
+    await MCCS.loadServerState();
+    data = MCCS.getProgramme();
+    render();
+    renderCountdown();
+    await loadAssets();
+    window.__programmeReady = true;
+  })();
+  if (!inOBS && q.get('headless') !== '1') {
+    $('tools').style.display = 'flex';
+    $('btnPng').onclick = () => exportPNG().catch(e => { $('btnPng').textContent = 'Erreur : ' + e.message; });
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+[
+  {
+    "code": "LSG1910",
+    "abbr": "LSG",
+    "name": "La Bible Segond (1910)",
+    "language": "Français",
+    "lang": "fr",
+    "verseCount": 31170,
+    "file": "LSG1910.json"
+  },
+  {
+    "code": "MNB2020",
+    "abbr": "MNB",
+    "name": "Mokanda na Bomoi (2020)",
+    "language": "Lingala",
+    "lang": "ln",
+    "verseCount": 31169,
+    "file": "MNB2020.json"
+  },
+  {
+    "code": "NVI2011",
+    "abbr": "NVI",
+    "name": "Nova Versão Internacional (2011)",
+    "language": "Português",
+    "lang": "pt",
+    "verseCount": 31105,
+    "file": "NVI2011.json"
+  },
+  {
+    "code": "KJV1769",
+    "abbr": "KJV",
+    "name": "King James Version (1769)",
+    "language": "English",
+    "lang": "en",
+    "verseCount": 31102,
+    "file": "KJV1769.json"
+  }
+]

@@ -1,0 +1,6 @@
+access-parser>=0.0.6
+# Secours vocal (voice_bridge.py) — facultatif :
+# faster-whisper
+# sounddevice
+# websockets
+# numpy

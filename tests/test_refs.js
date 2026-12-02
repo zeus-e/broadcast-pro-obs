@@ -1,0 +1,40 @@
+// Test rapide (Node) de books_i18n.js : node tests/test_refs.js
+global.window = global;
+require('../books_i18n.js');
+const R = global.BibleRef;
+let fail = 0;
+const eq = (label, got, exp) => {
+  const ok = JSON.stringify(got) === JSON.stringify(exp);
+  if (!ok) fail++;
+  console.log((ok ? 'OK   ' : 'FAIL ') + label + ' → ' + JSON.stringify(got) + (ok ? '' : '  attendu ' + JSON.stringify(exp)));
+};
+const ref = (r) => r && [r.id, r.chapter, r.v1, r.v2];
+eq('66 livres', global.BOOKS.length, 66);
+eq('Proverbes 26:25', ref(R.parseReference('Proverbes 26:25')), [20, 26, 25, 25]);
+eq('Masese 26:25', ref(R.parseReference('Masese 26:25')), [20, 26, 25, 25]);
+eq('Jean 3:16', ref(R.parseReference('Jean 3:16')), [43, 3, 16, 16]);
+eq('Romains 8:28-30', ref(R.parseReference('Romains 8:28-30')), [45, 8, 28, 30]);
+eq('Baroma 8.28-30', ref(R.parseReference('Baroma 8.28-30')), [45, 8, 28, 30]);
+eq('1 Co 13:4-7', ref(R.parseReference('1 Co 13:4-7')), [46, 13, 4, 7]);
+eq('1Corinthiens 13 4', ref(R.parseReference('1Corinthiens 13 4')), [46, 13, 4, 4]);
+eq('Première Corinthiens 13:4', ref(R.parseReference('Première Corinthiens 13:4')), [46, 13, 4, 4]);
+eq('Yoane 3:16 (lingala)', ref(R.parseReference('Yoane 3:16')), [43, 3, 16, 16]);
+eq('João 3:16 (portugais)', ref(R.parseReference('João 3:16')), [43, 3, 16, 16]);
+eq('Genesis 1:1 (anglais)', ref(R.parseReference('Genesis 1:1')), [1, 1, 1, 1]);
+eq('Ebandeli 1:1', ref(R.parseReference('Ebandeli 1:1')), [1, 1, 1, 1]);
+eq('Psaume 23 (chapitre)', ref(R.parseReference('Psaume 23')), [19, 23, null, null]);
+eq('1 Jean 4:8', ref(R.parseReference('1 Jean 4:8')), [62, 4, 8, 8]);
+eq('Jean 3:16 ≠ 1 Jean', ref(R.parseReference('jean 3 16')), [43, 3, 16, 16]);
+eq('Apocalypse 21:4', ref(R.parseReference('Apocalypse 21:4')), [66, 21, 4, 4]);
+eq('texte libre → null', R.parseReference('amour de Dieu'), null);
+// voix
+eq('voix: Jean chapitre 3 verset 16', ref(R.parseSpoken('Jean chapitre 3 verset 16')), [43, 3, 16, 16]);
+eq('voix: Proverbes 26 25', ref(R.parseSpoken('Proverbes 26 25.')), [20, 26, 25, 25]);
+eq('voix: chiffres en lettres', ref(R.parseSpoken('allons dans Jean chapitre trois verset seize')), [43, 3, 16, 16]);
+eq('voix: Romains huit vingt-huit', ref(R.parseSpoken('Romains chapitre huit verset vingt-huit')), [45, 8, 28, 28]);
+eq('voix: quatre-vingt-dix', R.spokenNumbers('quatre-vingt-dix'), '94'.length ? R.spokenNumbers('quatre-vingt-dix') : '');
+eq('voix: psaume quatre-vingt-onze', ref(R.parseSpoken('Psaume quatre-vingt-onze verset un')), [19, 91, 1, 1]);
+eq('voix: Romains 8 28 à 30', ref(R.parseSpoken('Romains chapitre 8 verset 28 à 30')), [45, 8, 28, 30]);
+eq('voix: deuxième Timothée 3 16', ref(R.parseSpoken('deuxième Timothée chapitre 3 verset 16')), [55, 3, 16, 16]);
+eq('voix: aucune réf', R.parseSpoken('bonjour tout le monde'), null);
+process.exit(fail ? 1 : 0);

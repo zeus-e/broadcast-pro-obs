@@ -1,0 +1,92 @@
+[
+  {
+    "id": "01_Intercession_Siege_Cyan",
+    "file": "01_Intercession_Siege_Cyan.png",
+    "label": "Intercession — Siège de Grenoble (cyan)",
+    "role": "badge"
+  },
+  {
+    "id": "02_Veillee_de_Priere_Jaune",
+    "file": "02_Veillee_de_Priere_Jaune.png",
+    "label": "Veillée de Prière — Siège de Grenoble",
+    "role": "badge"
+  },
+  {
+    "id": "03_Journee_de_Priere_Bleu_Rouge",
+    "file": "03_Journee_de_Priere_Bleu_Rouge.png",
+    "label": "Journée de Prière — Siège de Grenoble",
+    "role": "badge"
+  },
+  {
+    "id": "04_Culte_Adoration_Contour_Bleu",
+    "file": "04_Culte_Adoration_Contour_Bleu.png",
+    "label": "Culte d'Adoration — Contour bleu",
+    "role": "badge"
+  },
+  {
+    "id": "05_Culte_Action_de_Grace_2026",
+    "file": "05_Culte_Action_de_Grace_2026.png",
+    "label": "Culte d'Action de Grâce 2026",
+    "role": "badge"
+  },
+  {
+    "id": "06_Cafe_Chretien_1",
+    "file": "06_Cafe_Chretien_1.png",
+    "label": "Café Chrétien (1)",
+    "role": "badge"
+  },
+  {
+    "id": "07_Cafe_Chretien_2",
+    "file": "07_Cafe_Chretien_2.png",
+    "label": "Café Chrétien (2)",
+    "role": "badge"
+  },
+  {
+    "id": "08_Culte_Adoration_Or_Script",
+    "file": "08_Culte_Adoration_Or_Script.png",
+    "label": "Culte d'Adoration — Or & Script",
+    "role": "badge"
+  },
+  {
+    "id": "09_Culte_Adoration_Noir_Rouge",
+    "file": "09_Culte_Adoration_Noir_Rouge.png",
+    "label": "Culte d'Adoration — Noir & Rouge",
+    "role": "badge"
+  },
+  {
+    "id": "10_Logo_MCCS_Grenoble_Coin",
+    "file": "10_Logo_MCCS_Grenoble_Coin.png",
+    "label": "Logo MCCS France Grenoble (coin haut-droit)",
+    "role": "corner"
+  },
+  {
+    "id": "11_Culte_Adoration_Jaune_Bleu",
+    "file": "11_Culte_Adoration_Jaune_Bleu.png",
+    "label": "Culte d'Adoration — Jaune & Bleu",
+    "role": "badge"
+  },
+  {
+    "id": "12_Culte_Adoration_Or_Cadre",
+    "file": "12_Culte_Adoration_Or_Cadre.png",
+    "label": "Culte d'Adoration — Or & Cadre bleu",
+    "role": "badge"
+  },
+  {
+    "id": "13_Intercession_3D_Bleu",
+    "file": "13_Intercession_3D_Bleu.png",
+    "label": "Intercession — 3D Bleu",
+    "role": "badge"
+  },
+  {
+    "id": "14_Intercession_Bleu_Nuit",
+    "file": "14_Intercession_Bleu_Nuit.png",
+    "label": "Intercession — Bleu nuit",
+    "role": "badge"
+  },
+  {
+    "id": "15_Journee_de_Priere_Pastel",
+    "file": "15_Journee_de_Priere_Pastel.png",
+    "label": "Journée de Prière — Dégradé",
+    "role": "badge"
+  }
+]

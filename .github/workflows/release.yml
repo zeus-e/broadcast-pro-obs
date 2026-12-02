@@ -1,0 +1,142 @@
+name: Build & Sign Release (SignPath Foundation)
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      signing_policy:
+        description: "Politique de signature SignPath"
+        required: true
+        default: "test-signing"
+        type: choice
+        options:
+          - test-signing
+          - release-signing
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-sign:
+    name: Build Windows + SignPath
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Python build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-build.txt
+
+      - name: Fetch offline voice dependencies (vendor/)
+        run: python scripts/fetch_vendor.py
+
+      - name: Run unit tests
+        run: |
+          python tests/test_bibleshow.py
+          node tests/test_refs.js
+
+      - name: Build unsigned PyInstaller bundle
+        run: python build_release.py --no-setup
+
+      - name: Upload unsigned MCCS_Broadcast_Pro.exe
+        id: upload-app
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-app
+          path: dist/MCCS_Broadcast_Pro/MCCS_Broadcast_Pro.exe
+          if-no-files-found: error
+
+      - name: Sign MCCS_Broadcast_Pro.exe via SignPath
+        id: sign-app
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ inputs.signing_policy || (github.event_name == 'release' && 'release-signing' || 'test-signing') }}
+          github-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: ${{ runner.temp }}/signed-app
+
+      - name: Apply signed MCCS_Broadcast_Pro.exe
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' }}
+        shell: pwsh
+        run: |
+          $outDir = "${{ runner.temp }}/signed-app"
+          Get-ChildItem -Path $outDir -Filter *.zip -Recurse | ForEach-Object {
+            Expand-Archive -Path $_.FullName -DestinationPath "$outDir/unpacked" -Force
+          }
+          $signed = Get-ChildItem -Path $outDir -Filter "MCCS_Broadcast_Pro.exe" -Recurse | Select-Object -First 1
+          if (-not $signed) { throw "Signed MCCS_Broadcast_Pro.exe not found in $outDir" }
+          Copy-Item -Path $signed.FullName -Destination "dist/MCCS_Broadcast_Pro/MCCS_Broadcast_Pro.exe" -Force
+
+      - name: Ensure Inno Setup 6 is installed
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc -ErrorAction SilentlyContinue
+          if (-not $iscc -and -not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Package portable ZIP and Inno Setup installer
+        run: python build_release.py --package-only
+
+      - name: Upload unsigned Setup_Broadcast_Pro.exe
+        id: upload-setup
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-setup
+          path: dist/Setup_Broadcast_Pro.exe
+          if-no-files-found: error
+
+      - name: Sign Setup_Broadcast_Pro.exe via SignPath
+        id: sign-setup
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ inputs.signing_policy || (github.event_name == 'release' && 'release-signing' || 'test-signing') }}
+          github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: ${{ runner.temp }}/signed-setup
+
+      - name: Apply signed Setup_Broadcast_Pro.exe
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && vars.SIGNPATH_PROJECT_SLUG != '' }}
+        shell: pwsh
+        run: |
+          $outDir = "${{ runner.temp }}/signed-setup"
+          Get-ChildItem -Path $outDir -Filter *.zip -Recurse | ForEach-Object {
+            Expand-Archive -Path $_.FullName -DestinationPath "$outDir/unpacked" -Force
+          }
+          $signed = Get-ChildItem -Path $outDir -Filter "Setup_Broadcast_Pro.exe" -Recurse | Select-Object -First 1
+          if (-not $signed) { throw "Signed Setup_Broadcast_Pro.exe not found in $outDir" }
+          Copy-Item -Path $signed.FullName -Destination "dist/Setup_Broadcast_Pro.exe" -Force
+
+      - name: Upload final release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: broadcast-pro-windows-release
+          path: |
+            dist/Setup_Broadcast_Pro.exe
+            dist/MCCS_Broadcast_Pro_Client.zip
+
+      - name: Attach assets to GitHub Release
+        if: ${{ github.event_name == 'release' }}
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/Setup_Broadcast_Pro.exe
+            dist/MCCS_Broadcast_Pro_Client.zip

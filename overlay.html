@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Overlay — Régie culte MCCS (1920×1080 transparent)</title>
+<!--
+  Source Navigateur OBS :  http://localhost:8800/overlay.html   largeur 1920 · hauteur 1080
+  Paramètres d'URL facultatifs :
+    ?show=lower,verse,song   n'affiche que ces types (ex. scène « Prédication » : ?show=lower)
+    ?target=preview&bg=1     utilisé par le dock (aperçu privé) — ne pas utiliser dans OBS
+-->
+<style>
+  :root{
+    --nuit:#141A5E; --roi1:#0B1D6E; --roi2:#15329C; --indigo:#2A175E; --or:#F5D033; --or-deg:#D4AF37; --blanc:#FFFFFF; --roi1-rgb:11,29,110;
+    --font:'Bahnschrift Condensed','Bahnschrift','Arial Narrow','Roboto Condensed','Helvetica Neue',Arial,sans-serif;
+    --shadow:0 2px 3px rgba(var(--roi1-rgb),.95),0 0 3px rgba(var(--roi1-rgb),1),2px 3px 10px rgba(var(--roi1-rgb),.9);
+    --ref-color:var(--or);
+    --verse-align:left; --song-align:center;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:1920px;height:1080px;overflow:hidden;background:transparent}
+  body{position:relative;font-family:var(--font);font-weight:800;font-stretch:condensed;color:var(--blanc)}
+  /* fond factice UNIQUEMENT pour les moniteurs du dock (?bg=1) afin de visualiser la transparence */
+  body.mock{background:repeating-conic-gradient(#3b3b3b 0 25%,#2d2d2d 0 50%) 0 0/60px 60px}
+
+  /* ---------- dégradé de protection bas d'écran ---------- */
+  #grad{position:absolute;left:0;right:0;bottom:0;height:520px;opacity:0;transition:opacity .4s;
+    background:linear-gradient(to top, rgba(var(--roi1-rgb), 0.85) 0%, rgba(var(--roi1-rgb), 0.35) 65%, transparent 100%);pointer-events:none}
+  #grad.on{opacity:1}
+
+  .blk{position:absolute;opacity:0;pointer-events:none;transition:opacity .35s ease,transform .45s cubic-bezier(.2,.8,.2,1)}
+  .blk.on,#verse.on,#song.on,#lower.on,#sticker.on{opacity:1;transform:none}
+
+  /* ---------- Versets : bas gauche, transparent ---------- */
+  #verse{left:80px;bottom:64px;width:1640px;max-height:620px;transform:translateY(28px);text-align:var(--verse-align);
+    font-size:44px;line-height:1.18;text-shadow:var(--shadow)}
+  #verse .ref{font-size:1.08em;font-weight:900;color:var(--ref-color);margin-bottom:.28em;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #verse .v{margin:.16em 0;font-weight:700;color:var(--blanc)}
+  #verse .tag{color:var(--ref-color);font-weight:900;margin-right:.35em}
+  #verse sup{color:var(--ref-color);font-size:.55em;font-weight:900;margin:0 .15em 0 .25em;vertical-align:.6em}
+
+  /* ---------- Paroles de chants ---------- */
+  #song{left:80px;right:80px;bottom:70px;transform:translateY(28px);text-align:var(--song-align);
+    font-size:64px;line-height:1.16;text-shadow:var(--shadow)}
+  #song .l{font-weight:900;color:var(--blanc);margin:.05em 0}
+
+  /* ---------- Bandeaux (Lower Thirds) ---------- */
+  #lower{left:70px;bottom:70px;transform:translateX(-130%)}
+  #lower .wrap{display:inline-block;position:relative;padding-top:30px}
+  #lower .pill{position:absolute;left:34px;top:0;z-index:2;background:var(--indigo);color:var(--or);font-weight:900;font-size:30px;
+    letter-spacing:.06em;padding:6px 30px 4px;border-radius:999px;border:3px solid var(--or-deg);text-transform:uppercase;white-space:nowrap}
+  #lower .card{display:flex;align-items:center;gap:26px;min-width:640px;max-width:1500px;padding:34px 48px 26px 30px;
+    border-radius:34px;border:5px solid transparent;
+    background:linear-gradient(var(--card-bg,var(--nuit)),var(--card-bg,var(--nuit))) padding-box,linear-gradient(135deg,var(--or-deg),var(--or)) border-box;
+    box-shadow:0 10px 30px rgba(var(--roi1-rgb),.6)}
+  #lower .qr{display:none;width:128px;height:128px;border-radius:12px;background:#fff;padding:4px;flex:none}
+  #lower .qr.on{display:block}
+  body.anim-fade .blk{transform:none !important}
+  body.anim-zoom .blk{transform:scale(.92)}
+  body.anim-zoom .blk.on{transform:none}
+  body.pos-top #grad{top:0;bottom:auto;background:linear-gradient(to bottom,rgba(var(--roi1-rgb),.85) 0%,rgba(var(--roi1-rgb),.35) 65%,transparent 100%)}
+  body.pos-top #verse{top:64px;bottom:auto}
+  body.pos-top #song{top:70px;bottom:auto}
+  body.pos-top #lower{top:70px;bottom:auto}
+  body.pos-top #cdownBadge{top:auto;bottom:76px}
+  #lower .logos{display:flex;gap:14px;flex:none}
+  #lower .logos img{height:118px;width:auto;max-width:150px;object-fit:contain}
+  #lower .logos:empty{display:none}
+  #lower .title{font-size:58px;font-weight:900;line-height:1.02;color:var(--blanc);text-transform:uppercase}
+  #lower .rule{height:5px;width:100%;margin:10px 0 9px;border-radius:3px;background:linear-gradient(90deg,var(--or-deg),var(--or))}
+  #lower .sub{font-size:34px;font-weight:700;color:var(--or);line-height:1.12}
+  #lower .sub:empty,#lower .rule.off{display:none}
+
+  /* ---------- Médiathèque plein écran (vidéos, GIF, affiches) ---------- */
+  #media{position:absolute;inset:0;width:1920px;height:1080px;z-index:1;opacity:0;transition:opacity .35s ease;pointer-events:none}
+  #media.on{opacity:1} #media.opaque{background:#141A5E}
+  #media img,#media video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none}
+  #media.cover img,#media.cover video{object-fit:cover}
+  #grad,#verse,#song,#lower{z-index:2}
+
+  /* ---------- Visuels PNG 16:9 transparents (badges + logo coin permanent) ---------- */
+  img.ovr{position:absolute;inset:0;width:1920px;height:1080px;object-fit:contain;pointer-events:none}
+  #sticker{z-index:3;transform:translateX(-80px)}
+  #corner{z-index:4;opacity:0;transition:opacity .35s ease}
+  #corner.on{opacity:1}
+  #demoMark{display:none;position:absolute;right:36px;bottom:24px;z-index:9;background:rgba(20,26,94,.82);color:#F5D033;
+    border:2px solid #F5D033;border-radius:999px;padding:6px 18px;font-size:22px;letter-spacing:.05em}
+  #cdownBadge{display:none;position:absolute;left:70px;top:44px;z-index:5;background:var(--indigo);color:var(--or);
+    border:3px solid var(--or-deg);border-radius:999px;padding:8px 28px 6px;font-size:32px;font-weight:900;letter-spacing:.05em;
+    text-transform:uppercase;box-shadow:0 6px 20px rgba(var(--roi1-rgb),.55)}
+  #cdownBadge.on{display:block}
+  #ticker{position:absolute;left:0;right:0;bottom:0;height:58px;z-index:6;background:var(--nuit);
+    border-top:4px solid var(--or-deg);color:var(--blanc);display:flex;align-items:center;overflow:hidden;
+    opacity:0;transform:translateY(100%);transition:opacity .3s ease,transform .3s ease;pointer-events:none}
+  #ticker.on{opacity:1;transform:none}
+  #ticker .track{display:inline-block;white-space:nowrap;font-size:34px;font-weight:900;letter-spacing:.03em;padding-left:1920px;
+    animation:tickScroll var(--tick-dur,28s) linear infinite}
+  @keyframes tickScroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+</style>
+</head>
+<body>
+<div id="media"><img id="mediaImg" alt=""><video id="mediaVid" playsinline></video></div>
+<div id="grad"></div>
+<div id="verse" class="blk"></div>
+<div id="song" class="blk"></div>
+<div id="lower" class="blk"><div class="wrap"><div class="pill"></div><div class="card"><div class="logos"></div><div class="txt"><div class="title"></div><div class="rule"></div><div class="sub"></div></div><img class="qr" alt=""></div></div></div>
+<img id="sticker" class="blk ovr" alt="">
+<img id="corner" class="ovr" alt="">
+<div id="cdownBadge"></div>
+<div id="ticker"><div class="track" id="tickerTrack"></div></div>
+<div id="demoMark">VERSION DÉMO — BROADCAST PRO</div>
+
+<script src="common.js"></script>
+<script src="qr.js"></script>
+<script>
+(function () {
+  'use strict';
+  const q = new URLSearchParams(location.search);
+  const TARGET = q.get('target') || 'live';
+  const SHOW = (q.get('show') || 'lower,verse,song,sticker,corner,media').split(',').map(s => s.trim());
+  if (q.get('bg') === '1') document.body.classList.add('mock');
+
+  const $ = id => document.getElementById(id);
+  const els = { verse: $('verse'), song: $('song'), lower: $('lower'), sticker: $('sticker') };
+  let style = MCCS.getStyle(), current = null, hideTimer = null, token = 0, cornerTok = 0, mediaTok = 0, cdTimer = null;
+  let tickerState = MCCS.ls.get('mccs.ticker', { on: false, text: '', speed: 28 });
+
+  function syncTickerVis() {
+    const t = $('ticker');
+    const show = TARGET === 'live' && tickerState && tickerState.on && tickerState.text && !current;
+    t.classList.toggle('on', !!show);
+  }
+  function renderTicker(tk) {
+    tickerState = tk || { on: false, text: '', speed: 28 };
+    const tr = $('tickerTrack');
+    tr.textContent = tickerState.text || '';
+    $('ticker').style.setProperty('--tick-dur', (Number(tickerState.speed) || 28) + 's');
+    syncTickerVis();
+  }
+  function renderCountdown(cd) {
+    const el = $('cdownBadge');
+    clearInterval(cdTimer); cdTimer = null;
+    if (TARGET !== 'live' || !cd || !cd.running || !cd.onOverlay || !cd.endAt) { el.classList.remove('on'); return; }
+    const tick = () => {
+      const s = Math.max(0, Math.ceil((cd.endAt - Date.now()) / 1000));
+      const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+      const fmt = (h ? String(h).padStart(2, '0') + ':' : '') + String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+      el.textContent = (cd.label ? cd.label + ' ' : '') + fmt;
+      el.classList.add('on');
+      if (s <= 0 && cdTimer) { clearInterval(cdTimer); cdTimer = null; }
+    };
+    tick();
+    cdTimer = setInterval(tick, 500);
+  }
+  const logoCache = {};
+
+  /* ---------- Style ---------- */
+  const FONTS = {
+    condensed: "'Bahnschrift Condensed','Bahnschrift','Arial Narrow','Roboto Condensed','Helvetica Neue',Arial,sans-serif",
+    modern: "'Segoe UI','Inter','Helvetica Neue',Arial,sans-serif",
+    classic: "Georgia,'Times New Roman',serif",
+    impact: "Impact,'Arial Black',sans-serif"
+  };
+  function hexToRgba(hex, a) {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || '');
+    return m ? ('rgba(' + parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16) + ',' + a + ')') : hex;
+  }
+  function applyStyle() {
+    style = MCCS.getStyle();
+    const th = MCCS.applyThemeVars(document.documentElement, style.theme);
+    const r = document.documentElement.style;
+    r.setProperty('--font', FONTS[style.fontFamily] || FONTS.condensed);
+    r.setProperty('--ref-color', style.refColor === 'blanc' ? th.blanc : th.or);
+    r.setProperty('--verse-align', style.verseAlign === 'center' ? 'center' : 'left');
+    r.setProperty('--song-align', style.songAlign === 'left' ? 'left' : 'center');
+    const op = Math.max(0.5, Math.min(1, (+style.cardOpacity || 96) / 100));
+    r.setProperty('--card-bg', hexToRgba(th.nuit, op));
+    document.body.classList.toggle('pos-top', style.overlayPos === 'top');
+    document.body.classList.remove('anim-fade', 'anim-zoom');
+    if (style.animStyle === 'fade') document.body.classList.add('anim-fade');
+    else if (style.animStyle === 'zoom') document.body.classList.add('anim-zoom');
+    if (current) render(current, true);
+  }
+  async function checkDemo() {
+    if (TARGET !== 'live') return;
+    try {
+      const r = await fetch('/api/licence', { cache: 'no-store' });
+      if (r.ok) { const d = await r.json(); $('demoMark').style.display = d.active ? 'none' : 'block'; }
+    } catch (e) {}
+  }
+
+  async function logo(key) {
+    if (!logoCache[key]) logoCache[key] = await MCCS.logoURL(key);
+    return logoCache[key];
+  }
+
+  /* ---------- Rendu ---------- */
+  function hideAll(cb) {
+    clearTimeout(hideTimer);
+    let was = false;
+    Object.values(els).forEach(e => { if (e.classList.contains('on')) was = true; e.classList.remove('on'); });
+    $('grad').classList.remove('on');
+    return was;
+  }
+
+  const showEl = e => { void e.offsetWidth; e.classList.add('on'); };
+  function loadImg(el, url) {
+    return new Promise(res => {
+      let done = false;
+      const fin = () => { if (!done) { done = true; el.onload = el.onerror = null; res(); } };
+      el.onload = el.onerror = fin;
+      el.src = url;
+      if (el.complete) fin(); else setTimeout(fin, 250);
+    });
+  }
+  async function render(p, instant) {
+    const my = ++token;
+    const was = hideAll();
+    current = p;
+    syncTickerVis();
+    if (!p || !SHOW.includes(p.kind)) { current = p; return; }
+    if (was && !instant) await new Promise(r => setTimeout(r, 300));
+    if (my !== token) return;
+
+    if (p.kind === 'verse') {
+      const e = els.verse, tagOn = style.showTags;
+      let h = '<div class="ref">' + MCCS.esc(p.ref || '') + '</div>';
+      (p.versions || []).forEach(v => {
+        const nums = style.showVerseNumbers && v.parts.length > 1;
+        h += '<p class="v">' + (tagOn ? '<span class="tag">[' + MCCS.esc(v.abbr) + ']</span>' : '') +
+          v.parts.map(pt => (nums ? '<sup>' + pt.n + '</sup>' : '') + MCCS.esc(pt.t)).join(' ') + '</p>';
+      });
+      e.innerHTML = h;
+      MCCS.fitFont(e, style.verseFont, 20, 600);
+      $('grad').classList.toggle('on', !!style.verseGradient);
+      showEl(e);
+    }
+    else if (p.kind === 'song') {
+      const e = els.song;
+      e.innerHTML = (p.lines || []).map(l => '<div class="l">' + MCCS.esc(l) + '</div>').join('');
+      MCCS.fitFont(e, style.songFont, 28, 420);
+      $('grad').classList.toggle('on', !!style.songGradient);
+      showEl(e);
+    }
+    else if (p.kind === 'lower') {
+      const e = els.lower;
+      const secs0 = p.autoHide != null ? p.autoHide : style.autoHide;
+      if (instant && p.at && secs0 > 0 && Date.now() - p.at >= secs0 * 1000) { current = null; syncTickerVis(); return; } // déjà expiré
+      e.querySelector('.pill').textContent = p.pill || '';
+      e.querySelector('.pill').style.display = p.pill ? '' : 'none';
+      e.querySelector('.title').textContent = p.title || '';
+      e.querySelector('.sub').textContent = p.sub || '';
+      e.querySelector('.rule').classList.toggle('off', !p.sub);
+      const qrEl = e.querySelector('.qr');
+      if (p.qr && window.MCCS_QR) { qrEl.src = MCCS_QR.toDataURL(p.qr, '#141A5E', '#FFFFFF'); qrEl.classList.add('on'); }
+      else { qrEl.classList.remove('on'); qrEl.removeAttribute('src'); }
+      const mode = p.logo || style.logoMode, keys = mode === 'both' ? ['fow', 'mccs'] : (mode === 'none' ? [] : [mode]);
+      const imgs = await Promise.all(keys.map(logo));
+      if (my !== token) return;
+      e.querySelector('.logos').innerHTML = imgs.map(u => '<img alt="" src="' + u + '">').join('');
+      showEl(e);
+      const secs = p.autoHide != null ? p.autoHide : style.autoHide;
+      if (secs > 0) {
+        const left = p.at ? Math.max(0, secs * 1000 - (Date.now() - p.at)) : secs * 1000;
+        hideTimer = setTimeout(() => { hideAll(); current = null; syncTickerVis(); if (TARGET === 'live') MCCS.send({ t: 'autohidden' }); }, left);
+      }
+    }
+    else if (p.kind === 'sticker') {
+      const e = els.sticker;
+      const secs0 = p.autoHide != null ? p.autoHide : 0;
+      if (instant && p.at && secs0 > 0 && Date.now() - p.at >= secs0 * 1000) { current = null; syncTickerVis(); return; }
+      const url = await MCCS.visuelURL(p);
+      if (my !== token || !url) return;
+      await loadImg(e, url);
+      if (my !== token) return;
+      showEl(e);
+      if (secs0 > 0) {
+        const left = p.at ? Math.max(0, secs0 * 1000 - (Date.now() - p.at)) : secs0 * 1000;
+        hideTimer = setTimeout(() => { hideAll(); current = null; syncTickerVis(); if (TARGET === 'live') MCCS.send({ t: 'autohidden' }); }, left);
+      }
+    }
+  }
+
+  async function renderCorner(item) {
+    const c = $('corner'), tok = ++cornerTok;
+    if (!item || !SHOW.includes('corner')) { c.classList.remove('on'); return; }
+    const url = await MCCS.visuelURL(item);
+    if (tok !== cornerTok || !url) { if (tok === cornerTok) c.classList.remove('on'); return; }
+    await loadImg(c, url);
+    if (tok === cornerTok) showEl(c);
+  }
+
+  function renderMedia(p) {
+    const box = $('media'), im = $('mediaImg'), vd = $('mediaVid'), tok = ++mediaTok;
+    if (!p || !SHOW.includes('media')) {
+      box.classList.remove('on', 'opaque', 'cover');
+      vd.pause(); vd.removeAttribute('src'); vd.load();
+      im.style.display = 'none'; im.removeAttribute('src');
+      return;
+    }
+    const url = '/media/' + p.rel.split('/').map(encodeURIComponent).join('/');
+    box.classList.toggle('opaque', !p.transparent);
+    box.classList.toggle('cover', p.fit === 'cover');
+    if (p.mediaKind === 'video') {
+      im.style.display = 'none'; im.removeAttribute('src');
+      vd.style.display = 'block';
+      if (vd.getAttribute('data-rel') !== p.rel) { vd.setAttribute('data-rel', p.rel); vd.src = url; }
+      vd.loop = !!p.loop;
+      vd.muted = (TARGET !== 'live') || !p.sound;
+      vd.currentTime = 0;
+      vd.play().catch(() => {});
+      showEl(box);
+    } else {
+      vd.pause(); vd.style.display = 'none'; vd.removeAttribute('src'); vd.removeAttribute('data-rel'); vd.load();
+      im.style.display = 'block';
+      loadImg(im, url).then(() => { if (tok === mediaTok) showEl(box); });
+    }
+  }
+
+  /* ---------- Messages ---------- */
+  MCCS.on(m => {
+    if (m.t === 'style') return applyStyle();
+    if (m.t === 'licence') return checkDemo();
+    if (m.t === 'logos') { Object.keys(logoCache).forEach(k => delete logoCache[k]); return current && render(current, true); }
+    if (m.t === 'corner') return renderCorner(m.payload);
+    if (m.t === 'countdown') { if (m.payload) MCCS.ls.set('mccs.countdown', m.payload); return renderCountdown(m.payload || MCCS.ls.get('mccs.countdown', null)); }
+    if (m.t === 'ticker') { if (m.payload) MCCS.ls.set('mccs.ticker', m.payload); return renderTicker(m.payload || MCCS.ls.get('mccs.ticker', null)); }
+    if (m.target && m.target !== TARGET) return;
+    if (m.t === 'media') return renderMedia(m.payload);
+    if (m.t === 'show') render(Object.assign({ at: Date.now() }, m.payload));
+    else if (m.t === 'update' && m.payload && current && current.kind === 'lower' && m.payload.kind === 'lower') {
+      current = Object.assign({}, current, m.payload);
+      const e = els.lower;
+      e.querySelector('.pill').textContent = current.pill || '';
+      e.querySelector('.pill').style.display = current.pill ? '' : 'none';
+      e.querySelector('.title').textContent = current.title || '';
+      e.querySelector('.sub').textContent = current.sub || '';
+      e.querySelector('.rule').classList.toggle('off', !current.sub);
+      const qrEl = e.querySelector('.qr');
+      if (current.qr && window.MCCS_QR) { qrEl.src = MCCS_QR.toDataURL(current.qr, '#141A5E', '#FFFFFF'); qrEl.classList.add('on'); }
+      else { qrEl.classList.remove('on'); qrEl.removeAttribute('src'); }
+    }
+    else if (m.t === 'clear') { token++; hideAll(); current = null; syncTickerVis(); }
+  });
+
+  (async function boot() {
+    await MCCS.loadServerState();
+    applyStyle();
+    checkDemo();
+    const savedCorner = MCCS.ls.get('mccs.corner', null);
+    if (savedCorner) renderCorner(savedCorner);
+    renderCountdown(MCCS.ls.get('mccs.countdown', null));
+    renderTicker(MCCS.ls.get('mccs.ticker', null));
+    if (TARGET === 'live') {                       // reprise après rechargement de la source
+      const savedMedia = MCCS.ls.get('mccs.media', null);
+      if (savedMedia) renderMedia(savedMedia);
+      const saved = MCCS.ls.get('mccs.live', null);
+      if (saved && saved.payload) render(Object.assign({}, saved.payload, { at: saved.at }), true);
+    } else MCCS.send({ t: 'hello', target: TARGET });
+  })();
+})();
+</script>
+</body>
+</html>

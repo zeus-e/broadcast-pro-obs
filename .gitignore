@@ -1,0 +1,36 @@
+# Environnement Python & caches
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Compilations & installateurs générés
+build/
+dist/
+*.spec
+
+# Données locales de l'église, licences et configuration privée
+vendeur_licences/
+licence.key
+data/
+config_regie.json
+webview_cache/
+medias/
+obs/
+
+# Modules BibleShow sources (.bib) et traductions sous droits d'auteur
+# (Seules LSG1910.json et KJV1769.json, du domaine public, sont versionnées)
+bibles_source/
+bibles/MNB2020.json
+bibles/NVI2011.json
+
+# Visuels propres à un siège local (seuls les visuels génériques sont versionnés)
+visuels/01_*
+visuels/02_*
+visuels/03_*
+visuels/04_*
+visuels/10_*
+visuels/12_*
+
+# Poids Whisper ONNX & Transformers.js (~65 Mo) téléchargés automatiquement en CI
+vendor/
