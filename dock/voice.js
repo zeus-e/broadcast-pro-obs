@@ -5,7 +5,7 @@
    Reconnaissance vocale 100 % hors ligne (Whisper tiny + repli pont Python)
    --------------------------------------------------------------------- */
 const V = { stream: null, ctx: null, proc: null, listening: false, seg: [], prev: null, speaking: false, silent: 0, noise: 0.004,
-  busy: false, queue: null, level: 0, transcriber: null, loading: false, mode: 'local', ws: null, bridgeDevices: [], retry: null, rate: 16000 };
+  busy: false, queue: null, level: 0, transcriber: null, transcribers: {}, loading: false, mode: 'local', ws: null, bridgeDevices: [], retry: null, rate: 16000 };
 const LIB_URLS = ['./vendor/transformers.min.js', 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3'];
 const HALLU = /sous-titr|merci d'avoir regard|amara\.org|abonnez-vous|thanks for watching/i;
 const vlog = txt => { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString('fr-FR') + '  ' + txt; const b = $('voiceLog'); b.prepend(d); while (b.childNodes.length > 40) b.lastChild.remove(); };
@@ -13,39 +13,138 @@ const setModelBadge = (txt, cls) => { const b = $('modelBadge'); b.textContent =
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});   // cache hors ligne de la bibliothèque
 
+async function loadWhisperLib() {
+  let lib = null, fromVendor = false, lastErr;
+  for (const u of LIB_URLS) { try { lib = await import(u); fromVendor = u.startsWith('./vendor/'); break; } catch (e) { lastErr = e; } }
+  if (!lib) throw new Error('bibliothèque introuvable : ' + (lastErr && lastErr.message));
+  if (fromVendor && lib.env && lib.env.backends && lib.env.backends.onnx && lib.env.backends.onnx.wasm) {
+    lib.env.backends.onnx.wasm.wasmPaths = '/vendor/';
+    if (!window.crossOriginIsolated) lib.env.backends.onnx.wasm.numThreads = 1;
+  }
+  return lib;
+}
+
+async function ensureWhisperModel(modelId, onProg) {
+  const id = modelId || 'Xenova/whisper-tiny';
+  if (V.transcribers[id]) return V.transcribers[id];
+  const lib = await loadWhisperLib();
+  let hasLocalModel = false;
+  if (id === 'Xenova/whisper-tiny') {
+    try { const chk = await fetch('/vendor/models/Xenova/whisper-tiny/config.json', { method: 'HEAD', cache: 'no-store' }); hasLocalModel = chk.ok; } catch (e) {}
+  }
+  if (hasLocalModel) {
+    lib.env.allowLocalModels = true;
+    lib.env.localModelPath = '/vendor/models/';
+    lib.env.allowRemoteModels = false;
+    lib.env.useBrowserCache = false;
+  } else {
+    lib.env.allowLocalModels = false;
+    lib.env.allowRemoteModels = true;
+    lib.env.useBrowserCache = true;
+  }
+  const files = {};
+  const pipe = await lib.pipeline('automatic-speech-recognition', id, {
+    dtype: 'q8', device: 'wasm',
+    progress_callback: p => {
+      if (p.file && p.total) {
+        files[p.file] = [p.loaded || 0, p.total];
+        const L = Object.values(files);
+        const sum = L.reduce((a, x) => a + x[0], 0), tot = L.reduce((a, x) => a + x[1], 0);
+        const pct = Math.round(100 * sum / tot);
+        if (onProg) onProg(pct);
+      }
+    }
+  });
+  V.transcribers[id] = pipe;
+  if (id === 'Xenova/whisper-tiny') V.transcriber = pipe;
+  return pipe;
+}
+
 async function loadModel() {
   if (V.transcriber || V.loading) return V.transcriber;
   V.loading = true; setModelBadge('chargement…'); $('modelProg').style.display = ''; $('modelProg').value = 0;
   try {
-    let lib = null, fromVendor = false, lastErr;
-    for (const u of LIB_URLS) { try { lib = await import(u); fromVendor = u.startsWith('./vendor/'); break; } catch (e) { lastErr = e; } }
-    if (!lib) throw new Error('bibliothèque introuvable : ' + (lastErr && lastErr.message));
-    let hasLocalModel = false;
-    try { const chk = await fetch('/vendor/models/Xenova/whisper-tiny/config.json', { method: 'HEAD', cache: 'no-store' }); hasLocalModel = chk.ok; } catch (e) {}
-    if (fromVendor && lib.env && lib.env.backends && lib.env.backends.onnx && lib.env.backends.onnx.wasm) {
-      lib.env.backends.onnx.wasm.wasmPaths = '/vendor/';
-      if (!window.crossOriginIsolated) lib.env.backends.onnx.wasm.numThreads = 1;
-    }
-    if (hasLocalModel) {
-      lib.env.allowLocalModels = true;
-      lib.env.localModelPath = '/vendor/models/';
-      lib.env.allowRemoteModels = false;
-      lib.env.useBrowserCache = false;
-    } else {
-      lib.env.useBrowserCache = true;                                 // Cache API : modèle téléchargé UNE seule fois
-    }
-    const files = {};
-    V.transcriber = await lib.pipeline('automatic-speech-recognition', 'Xenova/whisper-tiny', {
-      dtype: 'q8', device: 'wasm',
-      progress_callback: p => {
-        if (p.file && p.total) { files[p.file] = [p.loaded || 0, p.total]; const L = Object.values(files); const sum = L.reduce((a, x) => a + x[0], 0), tot = L.reduce((a, x) => a + x[1], 0); $('modelProg').value = Math.round(100 * sum / tot); }
-      }
-    });
+    V.transcriber = await ensureWhisperModel('Xenova/whisper-tiny', pct => { $('modelProg').value = pct; });
     MCCS.ls.set('mccs.modelCached', true);
     setModelBadge('prêt (hors ligne)', 'ok'); vlog('Modèle vocal prêt — fonctionne désormais sans Internet.');
   } catch (e) { setModelBadge('erreur', 'err'); vlog('Modèle vocal : ' + e.message); V.transcriber = null; }
   V.loading = false; $('modelProg').style.display = 'none';
   return V.transcriber;
+}
+
+async function transcribeAudioArrayBuffer(arrayBuf, opts) {
+  const o = opts || {};
+  const onStatus = o.onStatus || (() => {});
+  const onProg = o.onProgress || (() => {});
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) throw new Error('Décodage WebAudio indisponible dans ce navigateur.');
+  onStatus('Décodage de la piste audio…');
+  const tmpCtx = new AC();
+  let decoded;
+  try {
+    decoded = await tmpCtx.decodeAudioData(arrayBuf.slice(0));
+  } finally {
+    try { await tmpCtx.close(); } catch (e) {}
+  }
+  const targetLen = Math.max(1, Math.ceil(decoded.duration * 16000));
+  const off = new OfflineAudioContext(1, targetLen, 16000);
+  const src = off.createBufferSource();
+  src.buffer = decoded;
+  src.connect(off.destination);
+  src.start(0);
+  const rendered = await off.startRendering();
+  const pcm = rendered.getChannelData(0);
+
+  onStatus('Chargement du modèle Whisper…');
+  const pipe = await ensureWhisperModel(o.model || 'Xenova/whisper-tiny', pct => onProg(Math.round(pct * 0.25)));
+
+  // Découpe aux points les plus silencieux autour de chaque tranche de 22s
+  const SR = 16000, chunkTarget = 22 * SR, win = Math.floor(0.2 * SR);
+  const cuts = [0];
+  while (cuts[cuts.length - 1] + chunkTarget + 2 * SR < pcm.length) {
+    const center = cuts[cuts.length - 1] + chunkTarget;
+    const lo = Math.max(cuts[cuts.length - 1] + 10 * SR, center - 2 * SR);
+    const hi = Math.min(pcm.length - 2 * SR, center + 2 * SR);
+    let bestPos = center, bestEnergy = Infinity;
+    for (let pos = lo; pos < hi; pos += Math.floor(win / 2)) {
+      let e = 0;
+      for (let k = 0; k < win && pos + k < pcm.length; k++) e += pcm[pos + k] * pcm[pos + k];
+      if (e < bestEnergy) { bestEnergy = e; bestPos = pos; }
+    }
+    cuts.push(bestPos);
+  }
+  cuts.push(pcm.length);
+
+  const langMap = { fr: 'french', en: 'english', pt: 'portuguese', ln: undefined };
+  const langName = o.lang ? (langMap[o.lang] || o.lang) : undefined;
+  const rawLines = [];
+  const nChunks = cuts.length - 1;
+
+  for (let i = 0; i < nChunks; i++) {
+    onStatus('Transcription IA (' + (i + 1) + '/' + nChunks + ')…');
+    const slice = pcm.subarray(cuts[i], cuts[i + 1]);
+    let res;
+    try {
+      res = await pipe(slice, Object.assign({ task: 'transcribe', return_timestamps: true, chunk_length_s: 25 }, langName ? { language: langName } : {}));
+    } catch (e) {
+      res = await pipe(slice, Object.assign({ task: 'transcribe' }, langName ? { language: langName } : {}));
+    }
+    const pieces = (res && Array.isArray(res.chunks) && res.chunks.length)
+      ? res.chunks.map(c => c.text)
+      : String((res && res.text) || '').split(/(?<=[.!?\n])\s+|,\s+(?=[A-ZÀ-Ü])/);
+    pieces.forEach(p => {
+      const clean = String(p || '').replace(/\s+/g, ' ').trim();
+      if (!clean || clean.length < 2 || HALLU.test(clean)) return;
+      if (rawLines.length && rawLines[rawLines.length - 1].toLowerCase() === clean.toLowerCase()) return;
+      rawLines.push(clean);
+    });
+    onProg(25 + Math.round(((i + 1) / nChunks) * 75));
+  }
+
+  if (!rawLines.length) return '';
+  const stanzas = [];
+  for (let i = 0; i < rawLines.length; i += 4) stanzas.push(rawLines.slice(i, i + 4).join('\n'));
+  return stanzas.join('\n\n');
 }
 $('btnModel').onclick = loadModel;
 if (MCCS.ls.get('mccs.modelCached', false)) setModelBadge('en cache — chargé à l\'écoute');

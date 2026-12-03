@@ -126,3 +126,96 @@ $('btnSongToCd').onclick = () => {
 $('btnDelSong').onclick = async () => { if (Sg.cur && await askConfirm('Supprimer le chant', 'Supprimer le chant « ' + Sg.cur.title + ' » ?')) { await MCCS.idb.del('chants', Sg.cur.id); Sg.cur = null; Sg.units = []; renderUnits(); await loadSongs(); await syncSongsServer(); } };
 $('btnDelAllSongs').onclick = async () => { if (Sg.songs.length && await askConfirm('Vider le recueil', 'Supprimer TOUS les chants (' + Sg.songs.length + ') ?')) { await MCCS.idb.clear('chants'); Sg.cur = null; Sg.units = []; renderUnits(); await loadSongs(); await syncSongsServer(); } };
 
+/* --- Extraction / Transcription YouTube & Fichier Audio --- */
+function openTranscribedInEditor(title, lyrics, sourceLabel) {
+  Sg.editingId = null;
+  $('songEditTitleH').textContent = 'Chant extrait (' + (sourceLabel || 'YouTube / Audio') + ')';
+  $('seTitle').value = title || 'Nouveau chant';
+  $('seText').value = lyrics || '';
+  $('songEditBox').style.display = '';
+  $('seText').focus();
+}
+function setYtBusy(on, pct) {
+  $('btnYtGo').disabled = on;
+  $('btnYtAudio').disabled = on;
+  $('ytProg').style.display = on ? '' : 'none';
+  if (pct != null) $('ytProg').value = pct;
+}
+if ($('btnSongYt')) $('btnSongYt').onclick = () => {
+  const b = $('songYtBox');
+  b.style.display = b.style.display === 'none' ? '' : 'none';
+  if (b.style.display !== 'none') $('ytUrl').focus();
+};
+if ($('btnYtClose')) $('btnYtClose').onclick = () => { $('songYtBox').style.display = 'none'; };
+if ($('btnYtGo')) $('btnYtGo').onclick = async () => {
+  const url = ($('ytUrl').value || '').trim();
+  if (!url) { toast('Collez d\'abord un lien YouTube.', true); return; }
+  setYtBusy(true, 10);
+  $('ytStatus').textContent = 'Analyse du lien YouTube (sous-titres / paroles / audio)…';
+  try {
+    const r = await fetch('/api/yt-lyrics', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url, mode: $('ytMode').value, lang: $('ytLang').value })
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) throw new Error(d.error || 'Extraction impossible.');
+    if (!d.needsWhisper && d.lyrics) {
+      $('ytStatus').textContent = '✔ Paroles récupérées (' + (d.sourceLabel || 'YouTube') + '). Vérifiez puis cliquez Enregistrer.';
+      openTranscribedInEditor(d.title, d.lyrics, d.sourceLabel);
+      toast('Paroles extraites !');
+      setYtBusy(false);
+      return;
+    }
+    if (d.needsWhisper && d.audioUrl) {
+      $('ytStatus').textContent = 'Téléchargement de la piste audio…';
+      setYtBusy(true, 18);
+      const ar = await fetch(d.audioUrl, { cache: 'no-store' });
+      if (!ar.ok) throw new Error('Lecture audio impossible sur le serveur local.');
+      const buf = await ar.arrayBuffer();
+      const lyrics = await transcribeAudioArrayBuffer(buf, {
+        lang: $('ytLang').value,
+        model: $('ytModel').value,
+        onStatus: s => { $('ytStatus').textContent = s; },
+        onProgress: p => setYtBusy(true, p)
+      });
+      if (!lyrics) throw new Error('Aucune parole audible détectée dans cette piste audio.');
+      $('ytStatus').textContent = '✔ Transcription IA terminée. Relisez/ajustez puis cliquez Enregistrer.';
+      openTranscribedInEditor(d.title, lyrics, 'IA Audio Whisper');
+      toast('Chant transcrit par IA !');
+    }
+  } catch (e) {
+    $('ytStatus').textContent = '⚠ ' + e.message;
+    toast(e.message, true);
+  }
+  setYtBusy(false);
+};
+if ($('ytUrl')) $('ytUrl').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); $('btnYtGo').click(); }
+});
+if ($('btnYtAudio')) $('btnYtAudio').onclick = () => $('fileYtAudio').click();
+if ($('fileYtAudio')) $('fileYtAudio').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  setYtBusy(true, 10);
+  $('ytStatus').textContent = 'Lecture de « ' + f.name + ' »…';
+  try {
+    const buf = await f.arrayBuffer();
+    const lyrics = await transcribeAudioArrayBuffer(buf, {
+      lang: $('ytLang').value,
+      model: $('ytModel').value,
+      onStatus: s => { $('ytStatus').textContent = s; },
+      onProgress: p => setYtBusy(true, p)
+    });
+    if (!lyrics) throw new Error('Aucune parole détectée dans ce fichier audio.');
+    const title = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim();
+    $('ytStatus').textContent = '✔ Audio local transcrit. Relisez/ajustez puis cliquez Enregistrer.';
+    openTranscribedInEditor(title, lyrics, 'Audio local IA');
+    toast('Fichier audio transcrit !');
+  } catch (err) {
+    $('ytStatus').textContent = '⚠ ' + err.message;
+    toast(err.message, true);
+  }
+  setYtBusy(false);
+};
+

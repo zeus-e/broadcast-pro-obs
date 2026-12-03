@@ -110,6 +110,8 @@ def main():
             "--hidden-import", "tabulate",
             "--hidden-import", "pystray._win32",
             "--hidden-import", "webview.platforms.edgechromium",
+            "--hidden-import", "youtube_lyrics",
+            "--collect-submodules", "yt_dlp",
         ]
         for f in web_files:
             cmd += ["--add-data", f"{HERE / f};."]

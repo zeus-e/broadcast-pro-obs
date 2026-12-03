@@ -34,6 +34,7 @@ from pathlib import Path
 
 import licence
 import generer_scenes_obs as obs_gen
+import youtube_lyrics
 
 try:
     import convert_bibleshow as cb
@@ -47,12 +48,15 @@ mimetypes.add_type("application/wasm", ".wasm")
 mimetypes.add_type("application/json", ".json")
 mimetypes.add_type("video/mp4", ".mp4")
 mimetypes.add_type("video/webm", ".webm")
+mimetypes.add_type("audio/mp4", ".m4a")
+mimetypes.add_type("audio/webm", ".webm")
 
 ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 EXE_DIR, DATA_DIR = licence.resolve_dirs()
 APP_DATA = DATA_DIR / "data"
 LOGOS_DIR = APP_DATA / "logos"
 CUSTOM_VIS_DIR = APP_DATA / "visuels_custom"
+YT_CACHE_DIR = APP_DATA / "yt_cache"
 CUSTOM_VIS_IDX = CUSTOM_VIS_DIR / "index.json"
 STATE_FILE = APP_DATA / "state_regie.json"
 CONFIG_FILE = DATA_DIR / "config_regie.json"
@@ -711,6 +715,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 except Exception:
                     pass
             return self.send_json(base)
+        if parsed.path == "/api/yt-status":
+            return self.send_json(youtube_lyrics.capabilities())
+        if parsed.path.startswith("/api/yt-audio/"):
+            fname = Path(urllib.parse.unquote(parsed.path[14:])).name
+            root_yt = YT_CACHE_DIR.resolve()
+            p = (YT_CACHE_DIR / fname).resolve()
+            if not fname or not p.is_relative_to(root_yt) or not p.is_file():
+                return self.send_error(404)
+            data = p.read_bytes()
+            ctype = mimetypes.guess_type(str(p))[0] or "audio/mp4"
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if parsed.path.startswith("/media/"):
             return self.serve_media(urllib.parse.unquote(parsed.path[7:]))
         return super().do_GET()
@@ -906,6 +926,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     res["error"] = str(e)
             broadcast_sse({"t": "outputStatus", "payload": res})
             return self.send_json(res)
+        if parsed.path == "/api/yt-lyrics":
+            url = str(body.get("url") or "").strip()
+            mode = str(body.get("mode") or "auto")
+            lang = str(body.get("lang") or "fr")
+            if mode not in ("auto", "subs", "audio"):
+                mode = "auto"
+            res = youtube_lyrics.fetch_youtube_lyrics(url, YT_CACHE_DIR, mode=mode, pref_lang=lang)
+            return self.send_json(res, 200 if res.get("ok") else 400)
         return self.send_json({"error": "Endpoint inconnu"}, 404)
 
     def serve_media(self, rel: str):

@@ -115,11 +115,28 @@
 <section class="pane" id="pane1">
   <div class="row" style="flex-wrap:wrap">
     <button class="pri" id="btnNewSong">＋ Nouveau chant</button>
+    <button class="sm pri" id="btnSongYt" title="Extraire les paroles d'une vidéo YouTube ou d'un fichier audio">▶ YouTube / Audio</button>
     <button class="sm" id="btnEditSong">✎ Modifier</button>
     <button class="sm" id="btnImportSongs">Importer (.txt)</button>
     <button class="sm pri" id="btnSongToCd" title="Ajouter toutes les strophes au conducteur">＋ Conducteur</button>
     <button class="sm fix" id="btnDelSong">Supprimer</button>
     <button class="sm fix" id="btnDelAllSongs">Tout vider</button>
+  </div>
+  <div class="card" id="songYtBox" style="display:none">
+    <h5>▶ Transcrire un chant depuis YouTube ou un fichier audio</h5>
+    <div class="row"><input id="ytUrl" type="search" placeholder="Collez un lien YouTube (youtube.com/watch?v=... ou youtu.be/...)"><button id="btnYtGo" class="fix pri">✨ Transcrire</button></div>
+    <div class="row" style="flex-wrap:wrap">
+      <label class="col">Méthode<select id="ytMode"><option value="auto">Auto (Sous-titres puis IA Whisper)</option><option value="audio">IA Audio complète (Whisper)</option><option value="subs">Sous-titres YouTube uniquement</option></select></label>
+      <label class="col">Langue<select id="ytLang"><option value="fr">Français</option><option value="">Auto-détection</option><option value="en">Anglais</option><option value="pt">Portugais</option></select></label>
+      <label class="col">Modèle IA<select id="ytModel"><option value="Xenova/whisper-tiny">Rapide (hors ligne)</option><option value="Xenova/whisper-base">Précis (base Web)</option></select></label>
+    </div>
+    <div class="row">
+      <button id="btnYtAudio" class="sm">🎵 Importer fichier audio/vidéo (.mp3/.mp4/.m4a)</button>
+      <button id="btnYtClose" class="sm fix">Fermer</button>
+    </div>
+    <input type="file" id="fileYtAudio" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.webm,.ogg" hidden>
+    <progress id="ytProg" max="100" value="0" style="width:100%;display:none;margin-top:4px"></progress>
+    <div class="mut" id="ytStatus">Collez un lien YouTube : récupère instantanément les sous-titres/paroles, ou transcrit l'audio localement par IA sans clé API.</div>
   </div>
   <div class="card" id="songEditBox" style="display:none">
     <h5 id="songEditTitleH">Nouveau chant</h5>
