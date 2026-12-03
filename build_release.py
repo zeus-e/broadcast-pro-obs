@@ -17,7 +17,6 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 DIST = HERE / "dist" / "MCCS_Broadcast_Pro"
 GENERIC_VISUELS = {
-    "05_Culte_Action_de_Grace_2026",
     "06_Cafe_Chretien_1",
     "07_Cafe_Chretien_2",
     "08_Culte_Adoration_Or_Script",
@@ -97,7 +96,7 @@ def main():
 
     py = sys.executable
     if not args.package_only:
-        web_files = ["dock.html", "overlay.html", "programme.html", "retour.html", "common.js", "books_i18n.js", "qr.js", "sw.js", "icone_mccs.ico"]
+        web_files = ["dock.html", "overlay.html", "programme.html", "retour.html", "multiview.html", "common.js", "books_i18n.js", "qr.js", "sw.js", "icone_mccs.ico"]
         cmd = [
             py, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
             "--name", "MCCS_Broadcast_Pro",

@@ -19,6 +19,7 @@ Fermez OBS avant --installer (OBS réécrit ses fichiers à la fermeture), puis 
 menu « Collection de scènes » → choisissez la copie.
 """
 import argparse
+import configparser
 import copy
 import json
 import os
@@ -59,11 +60,11 @@ def base_source(name, kind, settings=None, **extra):
     return s
 
 
-def browser_source(name, url, w=1920, h=1080):
+def browser_source(name, url, w=1920, h=1080, reroute_audio=True):
     return base_source(name, "browser_source", {
         "url": url, "width": w, "height": h, "fps": 30, "fps_custom": False, "is_local_file": False,
         "css": "body { background-color: rgba(0, 0, 0, 0); margin: 0px auto; overflow: hidden; }",
-        "shutdown": False, "restart_when_active": False, "reroute_audio": False})
+        "shutdown": False, "restart_when_active": False, "reroute_audio": bool(reroute_audio)})
 
 
 def scene_item(src, item_id, visible=True, locked=False):
@@ -104,26 +105,115 @@ def add_item(scene, src, visible=True):
 
 
 # --------------------------------------------------------------------------- analyse
+CAM_IDS = ("dshow_input", "av_capture_input", "av_capture_input_v2", "v4l2_input")
+AUDIO_SRC_IDS = ("wasapi_input_capture", "wasapi_output_capture", "coreaudio_input_capture",
+                 "coreaudio_output_capture", "pulse_input_capture", "pulse_output_capture")
+CAPTURE_IDS = ("monitor_capture", "window_capture", "game_capture", "display_capture",
+               "xshm_input", "pipewire-screen-capture-source")
+MEDIA_IDS = ("ffmpeg_source", "media_source", "vlc_source")
+
+
 def audio_ids():
     return {"win": ("wasapi_output_capture", "wasapi_input_capture", "dshow_input"),
             "mac": ("coreaudio_output_capture", "coreaudio_input_capture", "av_capture_input_v2"),
             "linux": ("pulse_output_capture", "pulse_input_capture", "v4l2_input")}[PLAT]
 
 
+def _is_ndi(src: dict) -> bool:
+    return "ndi" in str(src.get("id", "")).lower()
+
+
+def _is_mccs_file(path: Path) -> bool:
+    return "MCCS" in path.stem or path.stem in ("Culte_MCCS_Grenoble", "collection_scenes_obs")
+
+
+def active_obs_collection(sdir: Path) -> str:
+    """Read OBS global/user ini (read-only) to find the currently active collection name."""
+    obs_root = sdir.parent.parent
+    for fname in ("user.ini", "global.ini"):
+        ini = obs_root / fname
+        if not ini.is_file():
+            continue
+        try:
+            cp = configparser.ConfigParser(interpolation=None)
+            cp.read(ini, encoding="utf-8-sig")
+            if cp.has_section("Basic"):
+                val = cp.get("Basic", "SceneCollection", fallback="").strip()
+                if val:
+                    return val
+                fval = cp.get("Basic", "SceneCollectionFile", fallback="").strip()
+                if fval:
+                    return fval
+        except Exception:
+            pass
+    return ""
+
+
 def inventory(path: Path):
     j = json.loads(path.read_text(encoding="utf-8"))
     srcs = j.get("sources", [])
-    by = lambda *ids: [s for s in srcs if s["id"] in ids]
+    by = lambda *ids: [s for s in srcs if s.get("id") in ids]
+    src_map = {s.get("name"): s for s in srcs if s.get("name")}
+    ndi_srcs = [s for s in srcs if _is_ndi(s)]
+    cap_srcs = by(*CAPTURE_IDS)
+    stream_srcs = by(*MEDIA_IDS)
+    browser_srcs = by("browser_source")
+    cam_srcs = by(*CAM_IDS)
+    aud_srcs = by(*AUDIO_SRC_IDS)
+
+    scene_details = []
+    missing_overlay = []
+    for sc in by("scene"):
+        items = (sc.get("settings") or {}).get("items") or []
+        vids, auds = [], []
+        has_ov = False
+        has_pg = False
+        for it in items:
+            if not it.get("visible", True):
+                continue
+            s = src_map.get(it.get("name"))
+            if not s:
+                continue
+            sid = s.get("id", "")
+            if sid in CAM_IDS or _is_ndi(s) or sid in CAPTURE_IDS:
+                vids.append(s["name"])
+            elif sid in AUDIO_SRC_IDS:
+                auds.append(s["name"])
+            elif sid == "browser_source":
+                url = str((s.get("settings") or {}).get("url", "")).lower()
+                if "overlay.html" in url or "mccs" in s.get("name", "").lower():
+                    has_ov = True
+                if "programme.html" in url:
+                    has_pg = True
+        scene_details.append({
+            "name": sc.get("name", ""),
+            "videos": vids,
+            "audios": auds,
+            "has_overlay": has_ov,
+            "has_programme": has_pg,
+            "items": len(items),
+        })
+        if not has_ov:
+            missing_overlay.append(sc.get("name", ""))
+
     return {
-        "file": path.name, "name": j.get("name", path.stem), "scenes": [s["name"] for s in by("scene")],
-        "cameras": [(s["name"], str(s["settings"].get("video_device_id") or s["settings"].get("device") or "")[:70])
-                    for s in by("dshow_input", "av_capture_input", "av_capture_input_v2", "v4l2_input")],
-        "audio": [(s["name"], s["id"]) for s in by("wasapi_input_capture", "wasapi_output_capture", "coreaudio_input_capture",
-                                                    "coreaudio_output_capture", "pulse_input_capture", "pulse_output_capture")],
-        "images": [(s["name"], str(s["settings"].get("file", ""))) for s in by("image_source")],
-        "others": sorted({s["id"] for s in srcs} - {"scene", "image_source", "wasapi_input_capture", "wasapi_output_capture",
-                                                     "dshow_input"}),
+        "file": path.name,
+        "name": j.get("name", path.stem),
+        "scenes": [s["name"] for s in by("scene")],
+        "cameras": [(s["name"], str(s.get("settings", {}).get("video_device_id") or s.get("settings", {}).get("device") or "")[:70])
+                    for s in cam_srcs],
+        "ndi": [(s["name"], str(s.get("settings", {}).get("ndi_source_name") or "")) for s in ndi_srcs],
+        "captures": [(s["name"], s.get("id", "")) for s in cap_srcs],
+        "streams": [(s["name"], str(s.get("settings", {}).get("local_file") or s.get("settings", {}).get("input") or "")[:70])
+                    for s in stream_srcs],
+        "browser_sources": [(s["name"], str(s.get("settings", {}).get("url", ""))) for s in browser_srcs],
+        "audio": [(s["name"], s["id"]) for s in aud_srcs],
+        "images": [(s["name"], str(s.get("settings", {}).get("file", ""))) for s in by("image_source")],
+        "others": sorted({s.get("id", "") for s in srcs} - {"scene", "image_source", *AUDIO_SRC_IDS, *CAM_IDS}),
         "global_audio": [j[k]["name"] for k in ("DesktopAudioDevice1", "DesktopAudioDevice2", "AuxAudioDevice1", "AuxAudioDevice2") if k in j],
+        "scene_details": scene_details,
+        "missing_overlay_scenes": missing_overlay,
+        "is_mccs_copy": _is_mccs_file(path),
     }
 
 
@@ -140,21 +230,190 @@ def write_report(invs, out: Path):
     out.write_text("\n".join(L), encoding="utf-8")
 
 
+# --------------------------------------------------------------------------- analyse & recommandations
+def _pick_detected_sources(collection_paths: list[Path], preferred_name: str = "") -> dict:
+    """Extract and deep-clone real camera, NDI, capture and audio sources from existing OBS collections."""
+    ordered = sorted(
+        collection_paths,
+        key=lambda p: (0 if preferred_name and p.stem.lower() == preferred_name.lower() else 1, p.name.lower()),
+    )
+    videos, seen_v = [], set()
+    audios, seen_a = [], set()
+    global_desk = None
+    global_mic = None
+
+    def collect_from(srcs, pred):
+        for s in srcs:
+            if not pred(s):
+                continue
+            key = (s.get("id", ""), s.get("name", ""))
+            if key in seen_v or not key[1]:
+                continue
+            seen_v.add(key)
+            cloned = copy.deepcopy(s)
+            cloned["uuid"] = new_uuid()
+            videos.append(cloned)
+
+    for p in ordered:
+        try:
+            j = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        srcs = j.get("sources") or []
+        collect_from(srcs, lambda s: s.get("id") in CAM_IDS)
+        collect_from(srcs, _is_ndi)
+        collect_from(srcs, lambda s: s.get("id") in CAPTURE_IDS)
+        for s in srcs:
+            if s.get("id") in AUDIO_SRC_IDS and s.get("name"):
+                akey = (s.get("id", ""), s.get("name", ""))
+                if akey not in seen_a:
+                    seen_a.add(akey)
+                    ca = copy.deepcopy(s)
+                    ca["uuid"] = new_uuid()
+                    audios.append(ca)
+        if not global_desk and isinstance(j.get("DesktopAudioDevice1"), dict):
+            global_desk = copy.deepcopy(j["DesktopAudioDevice1"])
+        if not global_mic and isinstance(j.get("AuxAudioDevice1"), dict):
+            global_mic = copy.deepcopy(j["AuxAudioDevice1"])
+
+    return {
+        "videos": videos[:3],
+        "audios": audios[:2],
+        "global_desk": global_desk,
+        "global_mic": global_mic,
+    }
+
+
+def analyze_obs_workspace(sdir: Path | None = None) -> dict:
+    """Analyze OBS Studio collections (read-only) and build tailored layout recommendations."""
+    sdir = Path(sdir) if sdir else scenes_dir()
+    active_name = active_obs_collection(sdir) if sdir.exists() else ""
+    cols = []
+    user_paths = []
+    if sdir.exists():
+        for p in sorted(sdir.glob("*.json")):
+            if not p.is_file():
+                continue
+            try:
+                inv = inventory(p)
+                cols.append(inv)
+                if not inv["is_mccs_copy"]:
+                    user_paths.append((p, inv))
+            except Exception:
+                pass
+
+    primary_inv = None
+    if user_paths:
+        for _, inv in user_paths:
+            if active_name and inv["name"].lower() == active_name.lower():
+                primary_inv = inv
+                break
+        if primary_inv is None:
+            primary_inv = max((inv for _, inv in user_paths), key=lambda x: len(x["scenes"]))
+
+    detected = _pick_detected_sources([p for p, _ in user_paths], active_name)
+    cams = [{"name": s["name"], "kind": s.get("id", "")} for s in detected["videos"]]
+    auds = [{"name": s["name"], "kind": s.get("id", "")} for s in detected["audios"]]
+    missing = primary_inv["missing_overlay_scenes"] if primary_inv else []
+    total_sc = len(primary_inv["scenes"]) if primary_inv else 0
+    mccs_ready = any(c["is_mccs_copy"] for c in cols)
+
+    proposals = []
+    if primary_inv and missing:
+        proposals.append({
+            "id": "copy",
+            "title": f"Ajouter Broadcast Pro à « {primary_inv['name']} » ({len(missing)}/{total_sc} scènes sans overlay)",
+            "desc": "Crée une copie sécurisée avec vos caméras et micros déjà en place, en ajoutant MCCS Overlay par-dessus toutes vos scènes.",
+            "actionLabel": "✨ Compléter mes scènes OBS",
+            "mode": "copy",
+        })
+    if cams or auds:
+        src_summary = ", ".join(c["name"] for c in cams[:2]) or "aucune caméra"
+        if auds:
+            src_summary += " + " + ", ".join(a["name"] for a in auds[:1])
+        proposals.append({
+            "id": "smart",
+            "title": f"Créer une disposition Culte pré-câblée ({src_summary})",
+            "desc": "Génère 7 scènes prêtes (Avant-culte, Louange, Prédication, Versets, Pause) en réutilisant directement vos vraies caméras, NDI et sources audio.",
+            "actionLabel": "🎬 Créer avec mes caméras",
+            "mode": "template",
+        })
+    elif sdir.exists():
+        proposals.append({
+            "id": "template",
+            "title": "Créer la collection modèle Culte (7 scènes prêtes)",
+            "desc": "Aucune caméra configurée trouvée dans OBS : installe 7 scènes prêtes où vous n'aurez plus qu'à choisir votre caméra.",
+            "actionLabel": "✨ Installer la collection modèle",
+            "mode": "template",
+        })
+
+    video_to_scene = {}
+    ordered_invs = ([primary_inv] if primary_inv else []) + [inv for _, inv in user_paths if inv is not primary_inv]
+    for inv in ordered_invs:
+        for sc in inv.get("scene_details") or []:
+            for vname in sc.get("videos") or []:
+                video_to_scene.setdefault(vname, sc["name"])
+
+    return {
+        "dir": str(sdir),
+        "exists": sdir.exists(),
+        "activeCollection": active_name,
+        "mccsReady": mccs_ready,
+        "detectedVideos": cams,
+        "detectedAudio": auds,
+        "videoToScene": video_to_scene,
+        "primaryCollection": {
+            "name": primary_inv["name"],
+            "file": primary_inv["file"],
+            "scenes": total_sc,
+            "missingOverlay": missing,
+        } if primary_inv else None,
+        "proposals": proposals,
+        "collections": [
+            {
+                "file": c["file"],
+                "name": c["name"],
+                "scenes": len(c["scenes"]),
+                "cameras": len(c["cameras"]),
+                "ndi": len(c["ndi"]),
+                "captures": len(c["captures"]),
+                "audio": len(c["audio"]),
+                "missingOverlay": len(c["missing_overlay_scenes"]),
+                "isMccsCopy": c["is_mccs_copy"],
+            }
+            for c in cols
+        ],
+    }
+
+
 # --------------------------------------------------------------------------- copie sécurisée
 def make_copy(src_path: Path, base_url: str, out_dir: Path) -> Path:
     j = json.loads(src_path.read_text(encoding="utf-8"))
-    names = {s["name"] for s in j["sources"]}
+    by_name = {s.get("name"): s for s in j.get("sources", []) if s.get("name")}
     ov_name, pg_name = "MCCS Overlay", "MCCS Programme"
-    for n in (ov_name, pg_name):
-        if n in names:
-            raise SystemExit(f"La collection « {j.get('name')} » contient déjà une source « {n} ».")
-    overlay = browser_source(ov_name, f"{base_url}/overlay.html")
-    programme = browser_source(pg_name, f"{base_url}/programme.html")
+    overlay = by_name.get(ov_name)
+    if overlay is None:
+        overlay = browser_source(ov_name, f"{base_url}/overlay.html", reroute_audio=True)
+        j["sources"].append(overlay)
+    else:
+        overlay.setdefault("settings", {})["reroute_audio"] = True
+    programme = by_name.get(pg_name)
+    if programme is None:
+        programme = browser_source(pg_name, f"{base_url}/programme.html", reroute_audio=False)
+        j["sources"].append(programme)
+
     scenes = [s for s in j["sources"] if s["id"] == "scene"]
-    j["sources"] += [overlay, programme]
     for sc in scenes:
-        add_item(sc, programme, visible=False)   # masqué : cochez l'œil pour afficher le programme
-        add_item(sc, overlay, visible=True)      # tout en haut : versets, chants, bandeaux
+        items = (sc.get("settings") or {}).get("items") or []
+        names_in_sc = {it.get("name") for it in items}
+        has_overlay = any(
+            "overlay.html" in str((by_name.get(it.get("name"), {}).get("settings") or {}).get("url", "")).lower()
+            for it in items
+        )
+        if pg_name not in names_in_sc:
+            add_item(sc, programme, visible=False)   # masqué : cochez l'œil pour afficher le programme
+        if ov_name not in names_in_sc and not has_overlay:
+            add_item(sc, overlay, visible=True)      # tout en haut : versets, chants, bandeaux
     new_name = f"{j.get('name', src_path.stem)} MCCS copie"
     j["name"] = new_name
     target = out_dir / (new_name.replace(" ", "_") + ".json")
@@ -163,7 +422,7 @@ def make_copy(src_path: Path, base_url: str, out_dir: Path) -> Path:
 
 
 # --------------------------------------------------------------------------- collection modèle
-def build_template(base_url: str, church_name: str = "") -> dict:
+def build_template(base_url: str, church_name: str = "", source_collections: list[Path] | None = None, active_name: str = "") -> dict:
     out_a, in_a, cam_a = audio_ids()
     sources = []
 
@@ -171,13 +430,29 @@ def build_template(base_url: str, church_name: str = "") -> dict:
         sources.append(s)
         return s
 
-    # audio global (piste audio globale)
-    desk = base_source("Audio du bureau", out_a, {"device_id": "default"}, mixers=255, versioned_id=out_a)
-    mic = base_source("Micro/Aux", in_a, {"device_id": "default"}, mixers=255, versioned_id=in_a)
-    # caméra + scène imbriquée
-    cam_settings = {} if PLAT != "win" else {"res_type": 0, "buffering": 0}
-    cam = reg(base_source("Caméra principale", cam_a, cam_settings))
-    scene_cam = reg(scene_source("Caméra", [(cam, True)]))
+    detected = _pick_detected_sources(source_collections or [], active_name) if source_collections else {
+        "videos": [], "audios": [], "global_desk": None, "global_mic": None
+    }
+
+    # audio global (réutilise celui détecté sinon défaut système)
+    desk = detected["global_desk"] or base_source("Audio du bureau", out_a, {"device_id": "default"}, mixers=255, versioned_id=out_a)
+    mic = detected["global_mic"] or base_source("Micro/Aux", in_a, {"device_id": "default"}, mixers=255, versioned_id=in_a)
+
+    # caméras / sources NDI réelles détectées + scène imbriquée « Caméra »
+    if detected["videos"]:
+        primary_vid = reg(detected["videos"][0])
+        cam_items = [(primary_vid, True)]
+        for extra_aud in detected["audios"]:
+            reg(extra_aud)
+            cam_items.append((extra_aud, True))
+        scene_cam = reg(scene_source("Caméra", cam_items))
+        extra_cams = [reg(v) for v in detected["videos"][1:]]
+    else:
+        cam_settings = {} if PLAT != "win" else {"res_type": 0, "buffering": 0}
+        cam = reg(base_source("Caméra principale", cam_a, cam_settings))
+        scene_cam = reg(scene_source("Caméra", [(cam, True)]))
+        extra_cams = []
+
     # sources partagées
     ov_bandeaux = reg(browser_source("Overlay - Bandeaux", f"{base_url}/overlay.html?show=lower,sticker,corner,media"))
     ov_chants = reg(browser_source("Overlay - Bandeaux + Chants", f"{base_url}/overlay.html?show=lower,song,sticker,corner,media"))
@@ -201,6 +476,10 @@ def build_template(base_url: str, church_name: str = "") -> dict:
         ("Fin de culte",          [(prog, True), (ov_bandeaux, True)]),
         ("Pause / Standby",       [(fond, True), (pause_txt, True)]),
     ]
+    for idx, extra_cam in enumerate(extra_cams, 2):
+        cam_items_2 = [(extra_cam, True)] + [(a, True) for a in detected["audios"]]
+        layout.insert(4 + idx - 2, (f"Caméra {idx} ({extra_cam['name'][:24]})", cam_items_2 + [(ov_versets, True)]))
+
     order = []
     for name, items in layout:
         sources.append(scene_source(name, items))
@@ -226,16 +505,20 @@ def build_template(base_url: str, church_name: str = "") -> dict:
 
 
 # --------------------------------------------------------------------------- principal
-def safe_install(files, dest: Path):
+def safe_install(files, dest: Path, replace_mccs: bool = False):
     dest.mkdir(parents=True, exist_ok=True)
+    installed = []
     for f in files:
         target = dest / f.name
-        n = 1
-        while target.exists():                       # n'écrase JAMAIS
-            target = dest / f"{f.stem}_{n}{f.suffix}"
-            n += 1
+        if not (replace_mccs and _is_mccs_file(f)):
+            n = 1
+            while target.exists():                       # n'écrase JAMAIS les collections originales
+                target = dest / f"{f.stem}_{n}{f.suffix}"
+                n += 1
         shutil.copy2(f, target)
+        installed.append(target)
         print(f"   installé : {target}")
+    return installed
 
 
 def main():
@@ -276,13 +559,21 @@ def main():
                 print(f"   Copie sécurisée : {t}")
 
     tpl = HERE / "collection_scenes_obs.json"
-    tpl.write_text(json.dumps(build_template(args.base, args.eglise), ensure_ascii=False, indent=4), encoding="utf-8")
+    act = active_obs_collection(sdir) if sdir.exists() else ""
+    tpl.write_text(
+        json.dumps(
+            build_template(args.base, args.eglise, source_collections=[p for p, _ in pairs], active_name=act),
+            ensure_ascii=False,
+            indent=4,
+        ),
+        encoding="utf-8",
+    )
     generated.append(tpl)
     print(f"Collection modèle : {tpl}")
 
     if args.installer:
-        print("Installation dans OBS (sans écraser) :")
-        safe_install(generated, sdir)
+        print("Installation dans OBS (sans écraser vos collections originales) :")
+        safe_install(generated, sdir, replace_mccs=True)
     else:
         print("Aucun fichier n'a été écrit dans OBS. Pour les installer : python generer_scenes_obs.py --installer (OBS fermé).")
 

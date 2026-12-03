@@ -100,7 +100,7 @@ function initStyleUI() {
   $('bibQuickPos').querySelectorAll('button[data-vp]').forEach(b => b.onclick = () => applyBibPreset(b.dataset.vp));
   $('btnBibPlaceStage').onclick = () => showTab(5);
 }
-const SLOTS = [['fow', 'Logo gauche (ex. FOW)'], ['mccs', 'Logo droite (ex. MCCS)'], ['icon1', 'Petite icône 1'], ['icon2', 'Petite icône 2'], ['icon3', 'Petite icône 3'], ['bg', 'Image de fond']];
+const SLOTS = [['fow', 'Logo gauche (principal)'], ['mccs', 'Logo droite (secondaire)'], ['icon1', 'Petite icône 1'], ['icon2', 'Petite icône 2'], ['icon3', 'Petite icône 3'], ['bg', 'Image de fond']];
 let logoTarget = null;
 async function renderLogoSlots() {
   const box = $('logoSlots'); box.innerHTML = '';
@@ -124,30 +124,188 @@ $('subtabs').querySelectorAll('button').forEach(b => b.onclick = () => {
   $('subtabs').querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
   document.querySelectorAll('.subpane').forEach((p, k) => p.classList.toggle('on', k === id));
 });
-function openOnboarding() {
+const OB_SLOTS = [['fow', 'Logo principal (gauche)'], ['mccs', 'Logo secondaire (droite)'], ['bg', 'Image de fond (optionnelle)']];
+let obLogoTarget = null;
+async function renderObLogos() {
+  const box = $('obLogoPickers');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const [k, label] of OB_SLOTS) {
+    const custom = await MCCS.hasCustomLogo(k);
+    const url = custom ? await MCCS.logoURL(k) : null;
+    const row = document.createElement('div');
+    row.className = 'ob-logo-row';
+    row.innerHTML = '<img alt=""><span>' + E(label) + '</span>' +
+      '<button type="button" class="sm pri" data-a="pick">Choisir</button>' +
+      (custom ? '<button type="button" class="sm" data-a="del">Retirer</button>' : '');
+    const img = row.querySelector('img');
+    if (url) img.src = url; else img.style.visibility = 'hidden';
+    row.querySelector('[data-a=pick]').onclick = () => { obLogoTarget = k; $('obLogoFile').click(); };
+    const delBtn = row.querySelector('[data-a=del]');
+    if (delBtn) delBtn.onclick = async () => { await MCCS.saveLogo(k, null); await renderObLogos(); await renderLogoSlots(); };
+    box.appendChild(row);
+  }
+}
+if ($('obLogoFile')) $('obLogoFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (f && obLogoTarget) {
+    await MCCS.saveLogo(obLogoTarget, f);
+    await renderObLogos();
+    await renderLogoSlots();
+  }
+};
+function setObStep(step) {
+  if ($('obStep1')) $('obStep1').style.display = step === 1 ? '' : 'none';
+  if ($('obStep2')) $('obStep2').style.display = step === 2 ? '' : 'none';
+}
+function normHex(val) {
+  const m = /^#?([0-9a-fA-F]{6})$/.exec((val || '').trim());
+  return m ? ('#' + m[1].toUpperCase()) : null;
+}
+function syncObColors(th) {
+  const bg = normHex(th && th.nuit) || '#141A5E';
+  const band = normHex(th && (th.roi2 || th.roi1)) || '#15329C';
+  const acc = normHex(th && th.or) || '#F5D033';
+  if ($('obColBg')) $('obColBg').value = bg;
+  if ($('obHexBg')) $('obHexBg').value = bg;
+  if ($('obColBand')) $('obColBand').value = band;
+  if ($('obHexBand')) $('obHexBand').value = band;
+  if ($('obColAccent')) $('obColAccent').value = acc;
+  if ($('obHexAccent')) $('obHexAccent').value = acc;
+}
+function bindObColorPair(colId, hexId) {
+  const col = $(colId), hex = $(hexId);
+  if (!col || !hex) return;
+  col.oninput = () => {
+    hex.value = col.value.toUpperCase();
+    if ($('obTheme')) $('obTheme').value = 'custom';
+  };
+  hex.oninput = () => {
+    const h = normHex(hex.value);
+    if (h) {
+      col.value = h;
+      if ($('obTheme')) $('obTheme').value = 'custom';
+    }
+  };
+}
+bindObColorPair('obColBg', 'obHexBg');
+bindObColorPair('obColBand', 'obHexBand');
+bindObColorPair('obColAccent', 'obHexAccent');
+if ($('obTheme')) $('obTheme').onchange = () => {
+  const tp = MCCS.THEME_PRESETS[$('obTheme').value];
+  if (tp) syncObColors(tp);
+};
+if ($('obNext')) $('obNext').onclick = () => setObStep(2);
+if ($('obBack')) $('obBack').onclick = () => setObStep(1);
+
+if ($('obDual')) $('obDual').onchange = () => {
+  if ($('obRowV2')) $('obRowV2').style.display = $('obDual').checked ? '' : 'none';
+};
+
+async function openOnboarding() {
   $('obOrg0').value = PG.orgLines[0] === 'VOTRE ÉGLISE' ? '' : (PG.orgLines[0] || '');
-  $('obOrg1').value = PG.orgLines[1] || '';
-  $('obOrg2').value = PG.orgLines[2] || '';
+  $('obOrg1').value = PG.orgLines[1] === 'MINISTÈRE CHRÉTIEN' ? '' : (PG.orgLines[1] || '');
+  $('obOrg2').value = PG.orgLines[2] === 'VOTRE VILLE' ? '' : (PG.orgLines[2] || '');
   $('obAddr').value = PG.address === 'ADRESSE DE VOTRE ÉGLISE' ? '' : (PG.address || '');
-  $('obTheme').innerHTML = Object.entries(MCCS.THEME_PRESETS).map(([k, v]) => '<option value="' + k + '">' + E(v.label) + '</option>').join('');
-  $('obTheme').value = ST.themeId && MCCS.THEME_PRESETS[ST.themeId] ? ST.themeId : 'mccs';
+  if ($('obBibV1') && $('obBibV2')) {
+    const blist = (typeof B !== 'undefined' && Array.isArray(B.list) && B.list.length)
+      ? B.list
+      : [{ code: 'LSG1910', language: 'Français' }, { code: 'KJV1769', language: 'English' }];
+    const opts = blist.map(b => '<option value="' + E(b.code) + '">' + E(b.code + ' - ' + (b.language || b.name || b.code)) + '</option>').join('');
+    $('obBibV1').innerHTML = opts;
+    $('obBibV2').innerHTML = opts;
+    if (S.bibleV1 && [...$('obBibV1').options].some(o => o.value === S.bibleV1)) $('obBibV1').value = S.bibleV1;
+    if (S.bibleV2 && [...$('obBibV2').options].some(o => o.value === S.bibleV2)) $('obBibV2').value = S.bibleV2;
+    else if (blist[1]) $('obBibV2').value = blist[1].code;
+    if ($('obDual')) $('obDual').checked = !!S.dual;
+    if ($('obRowV2')) $('obRowV2').style.display = S.dual ? '' : 'none';
+  }
+  $('obTheme').innerHTML = Object.entries(MCCS.THEME_PRESETS).map(([k, v]) => '<option value="' + k + '">' + E(v.label) + '</option>').join('') +
+    '<option value="custom">Couleurs personnalisées</option>';
+  const curId = ST.themeId === 'custom' ? 'custom' : (ST.themeId && MCCS.THEME_PRESETS[ST.themeId] ? ST.themeId : 'mccs');
+  $('obTheme').value = curId;
+  syncObColors(ST.theme || MCCS.THEME_PRESETS[curId] || MCCS.PALETTE);
+  if ($('obDonTxt')) $('obDonTxt').value = S.donation === 'Virement / IBAN • Sur place' ? '' : (S.donation || '');
+  if ($('obDonUrl')) $('obDonUrl').value = S.donationUrl || '';
+  if ($('obCornerOn')) $('obCornerOn').checked = !!MCCS.ls.get('mccs.corner', null);
+  if ($('obSaveAsTpl')) $('obSaveAsTpl').checked = true;
+  await renderObLogos();
+  setObStep(1);
   $('obModal').classList.add('on');
 }
 $('btnOpenOb').onclick = openOnboarding;
-$('obSkip').onclick = () => { MCCS.ls.set('mccs.onboarded', true); MCCS.send({ t: 'onboarded' }, { onboarded: true }); $('obModal').classList.remove('on'); };
-$('obSave').onclick = () => {
+const dismissOnboarding = () => { MCCS.ls.set('mccs.onboarded', true); MCCS.send({ t: 'onboarded' }, { onboarded: true }); $('obModal').classList.remove('on'); };
+$('obSkip').onclick = dismissOnboarding;
+if ($('obSkip1')) $('obSkip1').onclick = dismissOnboarding;
+$('obSave').onclick = async () => {
   const o0 = $('obOrg0').value.trim() || 'VOTRE ÉGLISE', o1 = $('obOrg1').value.trim(), o2 = $('obOrg2').value.trim(), ad = $('obAddr').value.trim();
   PG.orgLines = [o0, o1, o2];
   if (ad) PG.address = ad;
+  if ($('bdSub') && !$('bdSub').value.trim() && o2) $('bdSub').value = o2.toUpperCase();
+  if ($('obBibV1') && $('obBibV1').value) S.bibleV1 = $('obBibV1').value;
+  if ($('obDual')) S.dual = !!$('obDual').checked;
+  if ($('obBibV2') && $('obBibV2').value) S.bibleV2 = $('obBibV2').value;
+  const donTxt = $('obDonTxt') ? $('obDonTxt').value.trim() : '';
+  const donUrl = $('obDonUrl') ? $('obDonUrl').value.trim() : '';
+  if (donTxt) S.donation = donTxt;
+  if ($('obDonUrl')) { S.donationUrl = donUrl; S.donationQr = !!donUrl; }
+  if ($('donation')) $('donation').value = S.donation || '';
+  if ($('donationUrl')) $('donationUrl').value = S.donationUrl || '';
+  if ($('chkDonationQr')) $('chkDonationQr').checked = !!S.donationQr;
   S.presets.bienvenue.title = o0.toUpperCase();
   S.presets.bienvenue.sub = [o2, ad].filter(Boolean).join(' • ');
   S.presets.louange.title = 'GROUPE DE LOUANGE ' + o0.toUpperCase();
   const tid = $('obTheme').value, tp = MCCS.THEME_PRESETS[tid];
-  if (tp) { ST.themeId = tid; ST.theme = { nuit: tp.nuit, roi1: tp.roi1, roi2: tp.roi2, indigo: tp.indigo, or: tp.or, orDeg: tp.orDeg, blanc: tp.blanc }; }
+  if (tp) {
+    ST.themeId = tid;
+    ST.theme = { nuit: tp.nuit, roi1: tp.roi1, roi2: tp.roi2, indigo: tp.indigo, or: tp.or, orDeg: tp.orDeg, blanc: tp.blanc };
+  } else {
+    const bg = normHex($('obHexBg').value) || $('obColBg').value || '#141A5E';
+    const band = normHex($('obHexBand').value) || $('obColBand').value || '#15329C';
+    const acc = normHex($('obHexAccent').value) || $('obColAccent').value || '#F5D033';
+    ST.themeId = 'custom';
+    ST.theme = { nuit: bg, roi1: bg, roi2: band, indigo: band, or: acc, orDeg: acc, blanc: '#FFFFFF' };
+  }
+  const hasL = await MCCS.hasCustomLogo('fow'), hasR = await MCCS.hasCustomLogo('mccs');
+  ST.logoMode = (hasL && hasR) ? 'both' : (hasL ? 'fow' : (hasR ? 'mccs' : 'none'));
+
+  if ($('obCornerOn') && $('obCornerOn').checked && (hasL || hasR)) {
+    try {
+      const logoKey = hasL ? 'fow' : 'mccs';
+      const lUrl = await MCCS.logoURL(logoKey);
+      if (lUrl) {
+        const blob = await (await fetch(lUrl)).blob();
+        let item = null;
+        if (location.protocol.startsWith('http')) {
+          const fname = 'logo-coin-' + o0.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.png';
+          const r = await fetch('/api/visuel', { method: 'POST', headers: { 'X-Filename': encodeURIComponent(fname) }, body: blob });
+          const res = await r.json().catch(() => ({}));
+          if (r.ok && res.item) item = res.item;
+        }
+        if (!item) {
+          const id = 'v_' + MCCS.uid();
+          await MCCS.idb.put('visuels', id, { label: 'Logo coin — ' + o0, blob });
+          item = { id, label: 'Logo coin — ' + o0, custom: true };
+        }
+        const payload = { id: item.id, file: item.file || null, customFile: item.customFile || null, label: item.label };
+        MCCS.ls.set('mccs.cornerId', item.id);
+        MCCS.ls.set('mccs.corner', payload);
+        MCCS.send({ t: 'corner', payload }, { corner: payload });
+        if ($('chkCorner')) $('chkCorner').checked = true;
+        if (typeof loadVisuels === 'function') await loadVisuels();
+      }
+    } catch (e) {}
+  }
+
   MCCS.ls.set('mccs.onboarded', true);
-  saveS(); saveStyle(); pushPG(); initPG(); initThemeUI();
+  saveS(); saveStyle(); pushPG(); initPG(); initThemeUI(); initStyleUI();
+  if (typeof initBibles === 'function') await initBibles();
+  if ($('obSaveAsTpl') && $('obSaveAsTpl').checked && o0 !== 'VOTRE ÉGLISE') {
+    await saveTemplate(o2 ? (o0 + ' — ' + o2) : o0);
+  }
   MCCS.send({ t: 'onboarded' }, { onboarded: true });
   $('obModal').classList.remove('on');
+  toast('Identité, thème et logos enregistrés !');
 };
 
 /* ---------- Thème & Marque Blanche ---------- */
@@ -177,19 +335,53 @@ function initThemeUI() {
   $('btnThemeReset').onclick = () => { ST.themeId = 'mccs'; ST.theme = Object.assign({}, MCCS.PALETTE); syncPickers(); saveStyle(); };
 }
 
-/* ---------- Multi-Sièges & Pack Église (Export / Import complet v2) ---------- */
+/* ---------- Templates, Multi-Équipes & Pack Église (Export / Import complet v2) ---------- */
+function initStarterTemplates() {
+  const sel = $('tplStarterSel');
+  if (!sel || !MCCS.TEMPLATE_STARTERS) return;
+  sel.innerHTML = Object.entries(MCCS.TEMPLATE_STARTERS)
+    .map(([k, v]) => '<option value="' + k + '">' + E(v.label) + '</option>').join('');
+}
+initStarterTemplates();
+if ($('btnTplStarter')) $('btnTplStarter').onclick = () => {
+  const key = $('tplStarterSel') ? $('tplStarterSel').value : '';
+  const tpl = MCCS.TEMPLATE_STARTERS && MCCS.TEMPLATE_STARTERS[key];
+  if (!tpl) return;
+  const tp = MCCS.THEME_PRESETS[tpl.themeId];
+  ST.themeId = tpl.themeId;
+  if (tp) ST.theme = { nuit: tp.nuit, roi1: tp.roi1, roi2: tp.roi2, indigo: tp.indigo, or: tp.or, orDeg: tp.orDeg, blanc: tp.blanc };
+  ST.fontFamily = tpl.fontFamily;
+  ST.overlayPos = tpl.overlayPos;
+  ST.animStyle = tpl.animStyle;
+  ST.cardOpacity = tpl.cardOpacity;
+  saveStyle(); initThemeUI(); initStyleUI();
+  toast('Modèle appliqué : ' + tpl.label);
+};
+
 function renderSites() {
   const sites = MCCS.ls.get('mccs.sites', {});
-  const sel = $('siteSel'), keys = Object.keys(sites).sort((a, b) => a.localeCompare(b, 'fr'));
-  sel.innerHTML = keys.length
-    ? keys.map(k => '<option value="' + E(k) + '">' + E(k) + '</option>').join('')
-    : '<option value="">(aucun siège enregistré)</option>';
+  const keys = Object.keys(sites).sort((a, b) => a.localeCompare(b, 'fr'));
+  const active = MCCS.ls.get('mccs.activeSite', '');
+  const sel = $('siteSel');
+  if (sel) {
+    sel.innerHTML = keys.length
+      ? keys.map(k => '<option value="' + E(k) + '">' + E(k) + '</option>').join('')
+      : '<option value="">(aucun template enregistré)</option>';
+    if (active && sites[active]) sel.value = active;
+  }
+  const qsel = $('tplQuickSel');
+  if (qsel) {
+    let opts = keys.length
+      ? (active && sites[active] ? '' : '<option value="">🎨 Template actuel</option>') +
+        keys.map(k => '<option value="' + E(k) + '">🎨 ' + E(k) + '</option>').join('')
+      : '<option value="">🎨 Template par défaut</option>';
+    opts += '<option value="__new__">＋ Nouveau template…</option>';
+    qsel.innerHTML = opts;
+    qsel.value = (active && sites[active]) ? active : '';
+  }
 }
-$('btnSiteSave').onclick = async () => {
-  const defName = (PG.orgLines && PG.orgLines[2]) || (PG.orgLines && PG.orgLines[0]) || 'Nouveau Siège';
-  const name = await askInput('Enregistrer ce Siège', defName);
-  if (!name || !name.trim()) return;
-  const key = name.trim();
+
+async function saveTemplate(key) {
   const logos = {};
   for (const k of MCCS.LOGO_KEYS) {
     const url = await MCCS.logoURL(k, { dataURL: true });
@@ -198,16 +390,20 @@ $('btnSiteSave').onclick = async () => {
   const sites = MCCS.ls.get('mccs.sites', {});
   sites[key] = {
     style: MCCS.clone(ST), programme: MCCS.clone(PG), settings: MCCS.clone(S),
-    logos, corner: MCCS.ls.get('mccs.corner', null), layers: MCCS.ls.get('mccs.layers', []), sermon: MCCS.ls.get('mccs.sermon', null)
+    logos, corner: MCCS.ls.get('mccs.corner', null), layers: MCCS.ls.get('mccs.layers', []),
+    sermon: MCCS.ls.get('mccs.sermon', null), savedAt: new Date().toISOString()
   };
   MCCS.ls.set('mccs.sites', sites);
-  MCCS.send({ t: 'sites' }, { sites });
-  renderSites(); $('siteSel').value = key;
-  toast('Siège « ' + key + ' » enregistré.');
-};
-$('btnSiteLoad').onclick = async () => {
-  const key = $('siteSel').value, sites = MCCS.ls.get('mccs.sites', {}), p = sites[key];
-  if (!p) { toast('Enregistrez d\'abord un siège.', true); return; }
+  MCCS.ls.set('mccs.activeSite', key);
+  MCCS.send({ t: 'sites' }, { sites, activeSite: key });
+  renderSites();
+  if ($('profMsg')) $('profMsg').textContent = 'Template « ' + key + ' » enregistré (' + Object.keys(sites).length + ' template(s) sur ce poste).';
+  toast('Template « ' + key + ' » enregistré.');
+}
+
+async function loadTemplate(key) {
+  const sites = MCCS.ls.get('mccs.sites', {}), p = sites[key];
+  if (!p) { toast('Enregistrez d\'abord un template.', true); return; }
   if (p.style) { ST = Object.assign({}, MCCS.DEFAULT_STYLE, p.style); MCCS.ls.set('mccs.style', ST); }
   if (p.programme) { PG = Object.assign({}, MCCS.DEFAULT_PROGRAMME, p.programme); MCCS.ls.set('mccs.programme', PG); }
   if (p.settings) { S = Object.assign({}, MCCS.DEFAULT_SETTINGS, p.settings); saveS(); }
@@ -215,18 +411,75 @@ $('btnSiteLoad').onclick = async () => {
     for (const k of MCCS.LOGO_KEYS) await MCCS.saveLogo(k, null);
     for (const [k, dataUrl] of Object.entries(p.logos)) { const blob = await (await fetch(dataUrl)).blob(); await MCCS.saveLogo(k, blob); }
   }
-  if ('corner' in p) { MCCS.ls.set('mccs.corner', p.corner); MCCS.send({ t: 'corner', payload: p.corner }, { corner: p.corner }); }
+  if ('corner' in p) {
+    MCCS.ls.set('mccs.corner', p.corner);
+    if (p.corner && p.corner.id) MCCS.ls.set('mccs.cornerId', p.corner.id);
+    MCCS.send({ t: 'corner', payload: p.corner }, { corner: p.corner });
+    if ($('chkCorner')) $('chkCorner').checked = !!p.corner;
+  }
   if (Array.isArray(p.layers)) { Layers.list = MCCS.clone(p.layers); saveLayers(); drawLayerStage(); renderLayerList(); updateLayerProps(); }
   if (p.sermon) { MCCS.ls.set('mccs.sermon', p.sermon); MCCS.send({ t: 'sermon' }, { sermon: p.sermon }); loadSermonUI(); }
-  MCCS.send({ t: 'style' }, { style: ST }); MCCS.send({ t: 'programme', data: PG }, { programme: PG });
-  initStyleUI(); initThemeUI(); initPG(); syncAutoPresets(); renderPresets(); await renderLogoSlots(); await loadVisuels();
-  toast('Siège « ' + key + ' » activé.');
+  if ($('donation')) $('donation').value = S.donation || '';
+  if ($('donationUrl')) $('donationUrl').value = S.donationUrl || '';
+  if ($('chkDonationQr')) $('chkDonationQr').checked = !!S.donationQr;
+  if ($('syncTheme')) $('syncTheme').checked = !!S.syncTheme;
+  if ($('spRole') && S.speakerRole) $('spRole').value = S.speakerRole;
+  MCCS.ls.set('mccs.activeSite', key);
+  MCCS.send({ t: 'style' }, { style: ST });
+  MCCS.send({ t: 'programme', data: PG }, { programme: PG, activeSite: key });
+  initStyleUI(); initThemeUI(); initPG(); syncAutoPresets(); renderPresets();
+  await renderLogoSlots();
+  if (typeof loadVisuels === 'function') await loadVisuels();
+  if (typeof initBibles === 'function') await initBibles();
+  renderSites();
+  if ($('profMsg')) $('profMsg').textContent = 'Template actif : « ' + key + ' ».';
+  toast('Template « ' + key + ' » activé.');
+}
+
+async function promptSaveTemplate() {
+  const defName = (PG.orgLines && PG.orgLines[0] && PG.orgLines[0] !== 'VOTRE ÉGLISE' ? PG.orgLines[0] : '') ||
+    (PG.orgLines && PG.orgLines[2]) || 'Mon Template';
+  const name = await askInput('Enregistrer ce template (église / équipe / culte)', defName);
+  if (!name || !name.trim()) return false;
+  await saveTemplate(name.trim());
+  return true;
+}
+
+$('btnSiteSave').onclick = promptSaveTemplate;
+$('btnSiteLoad').onclick = () => loadTemplate($('siteSel').value);
+if ($('btnSiteRename')) $('btnSiteRename').onclick = async () => {
+  const key = $('siteSel').value;
+  if (!key) { toast('Sélectionnez d\'abord un template.', true); return; }
+  const nv = await askInput('Renommer ce template', key);
+  if (!nv || !nv.trim() || nv.trim() === key) return;
+  const newKey = nv.trim(), sites = MCCS.ls.get('mccs.sites', {});
+  if (sites[newKey]) { toast('Un template porte déjà ce nom.', true); return; }
+  sites[newKey] = sites[key];
+  delete sites[key];
+  MCCS.ls.set('mccs.sites', sites);
+  const patch = { sites };
+  if (MCCS.ls.get('mccs.activeSite', '') === key) { MCCS.ls.set('mccs.activeSite', newKey); patch.activeSite = newKey; }
+  MCCS.send({ t: 'sites' }, patch);
+  renderSites();
+  toast('Template renommé en « ' + newKey + ' ».');
 };
 $('btnSiteDel').onclick = async () => {
   const key = $('siteSel').value; if (!key) return;
-  if (await askConfirm('Supprimer ce siège', 'Retirer « ' + key + ' » des sièges enregistrés ?')) {
-    const sites = MCCS.ls.get('mccs.sites', {}); delete sites[key]; MCCS.ls.set('mccs.sites', sites); MCCS.send({ t: 'sites' }, { sites }); renderSites();
+  if (await askConfirm('Supprimer ce template', 'Retirer « ' + key + ' » des templates enregistrés ?')) {
+    const sites = MCCS.ls.get('mccs.sites', {}); delete sites[key]; MCCS.ls.set('mccs.sites', sites);
+    const patch = { sites };
+    if (MCCS.ls.get('mccs.activeSite', '') === key) { MCCS.ls.set('mccs.activeSite', ''); patch.activeSite = ''; }
+    MCCS.send({ t: 'sites' }, patch); renderSites();
   }
+};
+if ($('tplQuickSel')) $('tplQuickSel').onchange = async () => {
+  const v = $('tplQuickSel').value;
+  if (v === '__new__') {
+    const ok = await promptSaveTemplate();
+    if (!ok) renderSites();
+    return;
+  }
+  if (v) await loadTemplate(v);
 };
 
 $('btnProfExport').onclick = async () => {
@@ -368,21 +621,137 @@ if ($('selOutScreen')) $('selOutScreen').onchange = () => sendOutputControl(OUT_
 if ($('chkOutFull')) $('chkOutFull').onchange = () => sendOutputControl(OUT_UI.open ? 'open' : 'config');
 
 /* ---------- Assistant OBS Studio ---------- */
-$('btnObsScan').onclick = async () => {
+function renderObsAdvice(d) {
+  const box = $('obsAdviceBox');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!d || !d.exists) { box.style.display = 'none'; return; }
+
+  const vids = d.detectedVideos || [];
+  const auds = d.detectedAudio || [];
+  const prim = d.primaryCollection;
+  const props = d.proposals || [];
+  if (!vids.length && !auds.length && !props.length) { box.style.display = 'none'; return; }
+
+  const chips = document.createElement('div');
+  chips.className = 'obs-chips';
+  vids.forEach(v => {
+    const sp = document.createElement('span');
+    sp.className = 'badge ok';
+    const isNdi = String(v.kind || '').toLowerCase().includes('ndi');
+    sp.textContent = (isNdi ? '📡 ' : '🎥 ') + v.name;
+    chips.appendChild(sp);
+  });
+  auds.forEach(a => {
+    const sp = document.createElement('span');
+    sp.className = 'badge';
+    sp.textContent = '🎙 ' + a.name;
+    chips.appendChild(sp);
+  });
+  if (prim) {
+    const sp = document.createElement('span');
+    const miss = (prim.missingOverlay || []).length;
+    sp.className = 'badge ' + (miss ? 'warn' : 'ok');
+    sp.textContent = miss
+      ? ('⚠ « ' + prim.name + ' » : ' + miss + '/' + prim.scenes + ' scènes sans overlay')
+      : ('✓ « ' + prim.name + ' » prête');
+    chips.appendChild(sp);
+  }
+  box.appendChild(chips);
+
+  props.forEach(pr => {
+    const row = document.createElement('div');
+    row.className = 'obs-prop';
+    const info = document.createElement('div');
+    info.className = 'obs-prop-info';
+    const b = document.createElement('b'); b.textContent = pr.title || '';
+    const sub = document.createElement('div'); sub.className = 'mut'; sub.textContent = pr.desc || '';
+    info.appendChild(b); info.appendChild(sub);
+    const btn = document.createElement('button');
+    btn.className = 'sm pri fix';
+    btn.textContent = pr.actionLabel || 'Appliquer';
+    btn.onclick = () => installObsMode(pr.mode || 'both');
+    row.appendChild(info); row.appendChild(btn);
+    box.appendChild(row);
+  });
+  box.style.display = 'flex';
+}
+
+function maybeShowStartupObsBanner(d) {
+  const ban = $('obsStartupBanner');
+  if (!ban || !d || !d.exists) return;
+  const prim = d.primaryCollection;
+  const miss = prim && Array.isArray(prim.missingOverlay) ? prim.missingOverlay.length : 0;
+  if (!miss || !(d.proposals || []).length) { ban.style.display = 'none'; return; }
+
+  const sig = (prim.name || '') + '|' + miss + '|' + (d.detectedVideos || []).length;
+  if (MCCS.ls.get('mccs.obsBannerDismissed', '') === sig) return;
+
+  const cams = (d.detectedVideos || []).map(v => v.name).slice(0, 2);
+  const camTxt = cams.length ? ' (sources détectées : ' + cams.join(', ') + ')' : '';
+  ban.innerHTML = '';
+  const txt = document.createElement('div');
+  txt.className = 'obs-b-txt';
+  txt.innerHTML = '<b>🎬 OBS détecté :</b> ' + miss + '/' + prim.scenes + ' scènes de « ' + E(prim.name) +
+    ' » n\'ont pas encore Broadcast Pro' + E(camTxt) + '.';
+  const btnGo = document.createElement('button');
+  btnGo.className = 'sm pri fix';
+  btnGo.textContent = '✨ Configurer avec mes caméras';
+  btnGo.onclick = () => {
+    showTab(4);
+    const st3 = document.querySelector('#subtabs button[data-st="3"]');
+    if (st3) st3.click();
+    ban.style.display = 'none';
+  };
+  const btnNo = document.createElement('button');
+  btnNo.className = 'sm fix';
+  btnNo.textContent = 'Plus tard';
+  btnNo.onclick = () => { MCCS.ls.set('mccs.obsBannerDismissed', sig); ban.style.display = 'none'; };
+  ban.appendChild(txt); ban.appendChild(btnGo); ban.appendChild(btnNo);
+  ban.style.display = 'flex';
+}
+
+async function runObsScan({ silentStartup = false } = {}) {
   try {
     const d = await (await fetch('/api/obs-scan', { cache: 'no-store' })).json();
-    if (!d.exists) { $('obsMsg').textContent = 'Dossier OBS introuvable (' + d.dir + ').'; return; }
-    $('obsMsg').textContent = d.collections.length + ' collection(s) trouvée(s) : ' +
-      d.collections.map(c => c.name + ' (' + c.scenes + ' scènes)').join(', ') +
+    if (!d.exists) {
+      if (!silentStartup) $('obsMsg').textContent = 'Dossier OBS introuvable (' + d.dir + ').';
+      return d;
+    }
+    const vids = (d.detectedVideos || []).length;
+    const auds = (d.detectedAudio || []).length;
+    const baseCols = (d.collections || []).filter(c => !c.isMccsCopy);
+    $('obsMsg').textContent = baseCols.length + ' collection(s) OBS trouvée(s), ' +
+      vids + ' source(s) caméra/NDI, ' + auds + ' source(s) audio' +
       (d.obsRunning ? ' — ⚠ Fermez OBS avant d\'installer.' : ' — OBS fermé, prêt à installer.');
-  } catch (e) { $('obsMsg').textContent = 'Assistant OBS disponible avec le serveur local.'; }
-};
-$('btnObsInstall').onclick = async () => {
+    renderObsAdvice(d);
+    if (silentStartup) maybeShowStartupObsBanner(d);
+    return d;
+  } catch (e) {
+    if (!silentStartup) $('obsMsg').textContent = 'Assistant OBS disponible avec le serveur local.';
+    return null;
+  }
+}
+
+async function installObsMode(mode = 'both') {
   try {
-    const d = await (await fetch('/api/obs-install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'both' }) })).json();
-    $('obsMsg').textContent = 'Installé dans OBS : ' + d.installed.join(', ') + (d.obsRunning ? ' (redémarrez OBS pour les voir dans Collection de scènes).' : ' (ouvrez OBS > Collection de scènes).');
-  } catch (e) { $('obsMsg').textContent = 'Erreur installation OBS : ' + e.message; }
-};
+    const d = await (await fetch('/api/obs-install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode })
+    })).json();
+    $('obsMsg').textContent = 'Installé dans OBS : ' + (d.installed || []).join(', ') +
+      (d.obsRunning ? ' (redémarrez OBS > Collection de scènes).' : ' (ouvrez OBS > Collection de scènes).');
+    if ($('obsStartupBanner')) $('obsStartupBanner').style.display = 'none';
+    toast(d.obsRunning ? 'Scènes créées — redémarrez OBS > Collection de scènes.' : 'Scènes OBS prêtes !');
+    await runObsScan({ silentStartup: false });
+  } catch (e) {
+    $('obsMsg').textContent = 'Erreur installation OBS : ' + e.message;
+  }
+}
+
+$('btnObsScan').onclick = () => runObsScan({ silentStartup: false });
+$('btnObsInstall').onclick = () => installObsMode('both');
 document.querySelectorAll('[data-cp]').forEach(b => b.onclick = async () => {
   const u = location.origin + '/' + b.dataset.cp;
   try { await navigator.clipboard.writeText(u); $('obsMsg').textContent = 'Copié : ' + u; toast('URL copiée : ' + u); }

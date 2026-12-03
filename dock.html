@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="dock/dock.css">
 </head>
 <body>
-<div id="topbar"><b id="brandTitle">BROADCAST PRO — RÉGIE CULTE</b><div id="obsBar"><button id="btnSimpleMode" class="badge" aria-pressed="false" title="Basculer entre l'interface simplifiée pour débutants et l'interface Pro complète">⚙ Interface Pro</button><button id="btnStudioMode" class="badge ok" aria-pressed="true" title="Activer ou désactiver l'écran Aperçu (Mode Studio)">🎛 Mode Studio ON</button><button id="btnOutQuick" class="badge" title="Ouvrir ou fermer la sortie Écran 2 / Vidéoprojecteur / ATEM">📽 Écran 2</button><span id="obsScBadge" class="badge">OBS : —</span><span id="obsStrBadge" class="badge">LIVE OFF</span><span id="obsRecBadge" class="badge">REC OFF</span></div><span id="licPill" class="badge">vérification…</span></div>
+<div id="topbar"><b id="brandTitle">BROADCAST PRO — RÉGIE CULTE</b><div id="obsBar"><select id="tplQuickSel" class="tpl-quick" aria-label="Template / Profil actif" title="Changer de template (église, équipe ou culte)"></select><button id="btnSimpleMode" class="badge" aria-pressed="false" title="Basculer entre l'interface simplifiée pour débutants et l'interface Pro complète">⚙ Interface Pro</button><button id="btnStudioMode" class="badge ok" aria-pressed="true" title="Activer ou désactiver l'écran Aperçu (Mode Studio)">🎛 Mode Studio ON</button><button id="btnOutQuick" class="badge" title="Ouvrir ou fermer la sortie Écran 2 / Vidéoprojecteur / ATEM">📽 Écran 2</button><button id="btnMultiview" class="badge" aria-expanded="false" title="Tour de contrôle : vue multiple live de toutes vos scènes et caméras OBS">📺 Vue Multi</button><span id="obsScBadge" class="badge">OBS : —</span><span id="obsStrBadge" class="badge">LIVE OFF</span><span id="obsRecBadge" class="badge">REC OFF</span></div><span id="licPill" class="badge">vérification…</span></div>
 <div id="shell">
 <aside id="rail">
 <!-- ===== Double zone : Aperçu privé / En direct ===== -->
@@ -20,7 +20,7 @@
   <div class="mon" id="monPrev"><div class="mon-h"><b>APERÇU</b><span id="prevInfo" class="mut" aria-live="polite"></span></div>
     <div class="frame"><iframe id="frPrev" src="overlay.html?target=preview&bg=1" title="Aperçu"></iframe></div></div>
   <div class="mon live" id="monLive"><div class="mon-h"><b>● EN DIRECT</b><span id="liveInfo" class="mut" aria-live="polite"></span></div>
-    <div class="frame"><iframe id="frLive" src="overlay.html?target=live&bg=1" title="En direct"></iframe></div></div>
+    <div class="frame"><iframe id="frLive" src="overlay.html?target=live&bg=1&mute=1" title="En direct"></iframe></div></div>
 </section>
 <div id="actions">
   <button id="btnPrev" title="↑ / Retour arrière">◀ Préc.</button>
@@ -35,6 +35,28 @@
 </aside>
 <main id="work">
 <div id="proposals"></div>
+<div id="obsStartupBanner" role="region" aria-label="Assistant OBS détecté" style="display:none"></div>
+<section id="mvPanel" class="mv-panel" aria-label="Tour de contrôle caméras et scènes OBS" style="display:none">
+  <div class="mv-bar">
+    <b style="color:var(--or);font-size:13px">📺 Tour de contrôle — Vue multiple OBS</b>
+    <div class="mv-kinds" role="group" aria-label="Source de la vue multiple">
+      <button class="sm pri" data-mvk="scenes" aria-pressed="true">🎬 Scènes OBS</button>
+      <button class="sm" data-mvk="inputs" aria-pressed="false">🎥 Caméras &amp; Sources</button>
+    </div>
+    <input id="mvSearch" type="search" placeholder="Filtrer (Atem, ADO, Irium…)" style="max-width:190px;padding:4px 8px">
+    <select id="mvRate" aria-label="Fréquence d'actualisation" style="max-width:130px;padding:4px 6px">
+      <option value="800">Rapide (0.8 s)</option>
+      <option value="1500" selected>Normal (1.5 s)</option>
+      <option value="3000">Éco (3 s)</option>
+      <option value="0">Pause</option>
+    </select>
+    <span style="flex:1"></span>
+    <button id="btnMvPop" class="sm" title="Ouvrir dans une fenêtre dédiée pour un 2ᵉ écran">↗ Fenêtre</button>
+    <button id="btnMvClose" class="sm stop">✕ Fermer</button>
+  </div>
+  <div class="mut" id="mvStatus" aria-live="polite" style="margin:4px 0 8px">Cliquez sur n'importe quelle tuile pour basculer instantanément OBS dessus.</div>
+  <div id="mvGrid" class="mv-grid"></div>
+</section>
 <nav id="tabs" role="tablist" aria-label="Onglets de la régie">
   <button data-tab="0" role="tab" aria-selected="true">📖 Parole</button><button data-tab="1" role="tab" aria-selected="false">🎵 Louange</button><button data-tab="2" role="tab" aria-selected="false">🎤 Orateur</button><button data-tab="6" role="tab" aria-selected="false">📋 Conducteur</button><button data-tab="5" role="tab" aria-selected="false">🎬 Médias</button><button data-tab="3" role="tab" aria-selected="false">📅 Programme</button><button data-tab="4" role="tab" aria-selected="false">🎛 Réglages</button>
 </nav>
@@ -164,7 +186,7 @@
     <input id="spName" placeholder="Nom de l'intervenant"><button id="btnAddSpeaker" class="fix pri">Ajouter</button></div>
   <div id="speakers"></div>
   <div class="row"><label class="col">Rôle (pilule de l'Orateur)<select id="spRole"><option>ORATEUR DU JOUR</option><option>MODÉRATION</option><option>LOUANGE</option><option>ANNONCES</option></select></label>
-    <label class="col">Logo<select id="lgMode"><option value="fow">FOW</option><option value="mccs">MCCS</option><option value="both">Les deux</option><option value="none">Aucun</option></select></label>
+    <label class="col">Logo<select id="lgMode"><option value="fow">Logo 1 (gauche)</option><option value="mccs">Logo 2 (droite)</option><option value="both">Les deux logos</option><option value="none">Aucun</option></select></label>
     <label class="col">Masquage auto<select id="lgHide"><option value="8">8 s</option><option value="12">12 s</option><option value="20">20 s</option><option value="0">Manuel</option></select></label></div>
   <h4>6 bandeaux du culte</h4>
   <div id="presets"></div>
@@ -200,7 +222,7 @@
       </select></label>
       <label class="col">Titre principal<input id="bdTitle" value="VEILLÉE DE PRIÈRE" placeholder="Ex. INTERCESSION"></label>
     </div>
-    <div class="row"><input id="bdSub" value="SIÈGE DE GRENOBLE" placeholder="Sous-titre / Ville (ex. SIÈGE DE LYON)"><button class="pri fix" id="btnBdSave">✨ Créer &amp; Ajouter</button></div>
+    <div class="row"><input id="bdSub" placeholder="Sous-titre / Ville (ex. Siège de Lyon)"><button class="pri fix" id="btnBdSave">✨ Créer &amp; Ajouter</button></div>
     <canvas id="bdPrev" width="384" height="216" style="width:100%;aspect-ratio:16/9;background:repeating-conic-gradient(#2c303b 0 25%,#22252e 0 50%) 0 0/16px 16px;border-radius:6px;border:1px solid var(--line);margin-top:4px"></canvas>
   </div>
 
@@ -317,7 +339,7 @@
   <div class="subpane" id="st1">
     <h4>Thème &amp; Marque Blanche (couleurs de l'église)</h4>
     <div class="card">
-      <div class="row"><label class="col">Thème prédéfini<select id="selTheme"></select></label><button id="btnThemeReset" class="fix sm" style="align-self:flex-end">Défaut MCCS</button></div>
+      <div class="row"><label class="col">Thème prédéfini<select id="selTheme"></select></label><button id="btnThemeReset" class="fix sm" style="align-self:flex-end">Défaut Bleu &amp; Or</button></div>
       <div class="colpick">
         <label>Cartes<input type="color" id="th_nuit"></label>
         <label>Dégradé 1<input type="color" id="th_roi1"></label>
@@ -363,7 +385,8 @@
     <h4>Assistant OBS Studio (installation en 1 clic)</h4>
     <div class="card">
       <div class="row"><button id="btnObsScan" class="sm">🔍 Détecter OBS</button><button id="btnObsInstall" class="pri">✨ Installer les scènes dans OBS</button></div>
-      <div class="mut" id="obsMsg">Détecte vos scènes OBS et ajoute MCCS Overlay &amp; Programme sans écraser l'original.</div>
+      <div class="mut" id="obsMsg">Analyse vos caméras, sources NDI et scènes OBS pour proposer une disposition adaptée.</div>
+      <div id="obsAdviceBox" class="obs-advice" style="display:none"></div>
       <div class="row" style="margin-top:6px;flex-wrap:wrap"><button class="sm" data-cp="dock.html">URL Dock</button><button class="sm" data-cp="overlay.html">URL Overlay</button><button class="sm" data-cp="programme.html">URL Programme</button><button class="sm" data-cp="retour.html">URL Retour Scène</button></div>
       <div id="tabletQrBox" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--line);align-items:center;gap:10px">
         <img id="tabletQrImg" alt="QR Tablette" style="width:92px;height:92px;border-radius:6px;background:#fff;padding:3px;flex:none">
@@ -376,13 +399,14 @@
       <div class="row"><button id="btnObsWs" class="pri">Connecter à OBS</button><span id="obsWsBadge" class="fix badge">déconnecté</span></div>
       <label><input type="checkbox" id="chkObsAuto"> Connexion automatique au démarrage (Outils › Paramètres serveur WebSocket dans OBS)</label>
     </div>
-    <h4 class="pro-only">🏛 Multi-Sièges &amp; Pack Église (export / import complet)</h4>
-    <div class="card pro-only">
-      <div class="row"><select id="siteSel"></select><button class="pri fix sm" id="btnSiteLoad">Charger</button><button class="go fix sm" id="btnSiteSave">💾 Sauver Siège</button><button class="stop fix sm" id="btnSiteDel">✕</button></div>
-      <div class="row"><button id="btnProfExport" class="pri">⬇ Exporter Pack Siège (.json)</button><button id="btnProfImport">⬆ Importer Pack Siège (.json)</button></div>
+    <h4>🎨 Templates, Multi-Équipes &amp; Pack Église (.json)</h4>
+    <div class="card">
+      <div class="row"><select id="tplStarterSel" aria-label="Modèle visuel de départ"></select><button class="sm pri fix" id="btnTplStarter">Appliquer modèle</button></div>
+      <div class="row"><select id="siteSel" aria-label="Templates enregistrés"></select><button class="pri fix sm" id="btnSiteLoad">Charger</button><button class="go fix sm" id="btnSiteSave">💾 Sauver</button><button class="sm fix" id="btnSiteRename" title="Renommer ce template" aria-label="Renommer ce template">✎</button><button class="stop fix sm" id="btnSiteDel" title="Supprimer ce template" aria-label="Supprimer ce template">✕</button></div>
+      <div class="row"><button id="btnProfExport" class="pri">⬇ Exporter Pack Église (.json)</button><button id="btnProfImport">⬆ Importer Pack Église (.json)</button></div>
       <div class="row"><button id="btnOpenOb" class="sm">Assistant configuration rapide de l'église…</button></div>
       <input type="file" id="fileProfile" accept=".json,application/json" hidden>
-      <div class="mut" id="profMsg">Exporte thème, programme, bandeaux, intervenants, chants, logos, visuels PNG et plan du message.</div>
+      <div class="mut" id="profMsg">Créez plusieurs templates (églises, équipes ou cultes) et exportez thème, programme, bandeaux, intervenants, chants et logos.</div>
     </div>
   </div>
 
@@ -390,7 +414,9 @@
     <h4>Broadcast Pro — Édition Gratuite &amp; Open Source</h4>
     <div class="card">
       <div class="mut">Statut : <b id="licStatusTxt">ACTIF (100 % gratuit — Licence MIT)</b> · ID Poste : <code id="licMid">—</code></div>
-      <div class="mut" style="margin-top:6px">Toutes les fonctionnalités (Double Bible, OBS WebSocket, Mode Tablette Wi-Fi, Retour Scène, Voix IA hors ligne, Export Programme HD) sont libres, sans clé requise et sans filigrane.</div>
+      <div class="mut" style="margin-top:6px">Toutes les fonctionnalités (Double Bible, OBS WebSocket, Mode Tablette Wi-Fi, Retour Scène, Voix IA hors ligne, Tour de contrôle caméras, Export Programme HD) sont libres, sans clé requise et sans filigrane.</div>
+      <div class="mut" style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)">Développé par <b>Betsaleel_lna</b> — <b>Ministère Chrétien du Combat Spirituel (Siège de Grenoble)</b> pour aider les églises à mieux utiliser OBS Studio et être plus libres dans leur diffusion.</div>
+      <div class="mut" style="margin-top:6px">Questions, idées d'amélioration, collaboration ou projet logiciel : <a href="mailto:Adonnayndalago@gmail.com" style="color:var(--or)">Adonnayndalago@gmail.com</a></div>
       <div class="mut" id="licMsg"></div>
     </div>
   </div>
@@ -490,15 +516,62 @@
 <div id="toast" role="status" aria-live="polite"></div>
 
 <div id="obModal" role="dialog" aria-modal="true" aria-labelledby="obTitle">
-  <div class="box">
-    <h4 id="obTitle" style="margin-top:0">Bienvenue — Configuration rapide de votre église</h4>
-    <p class="mut">Personnalisez en 10 secondes l'identité affichée sur votre programme et vos bandeaux :</p>
-    <input id="obOrg0" placeholder="Nom de l'église (ex. Église Vie Nouvelle)">
-    <input id="obOrg1" placeholder="Sous-titre / Ministère" style="margin-top:4px">
-    <input id="obOrg2" placeholder="Ville / Siège (ex. Siège de Lyon)" style="margin-top:4px">
-    <input id="obAddr" placeholder="Adresse complète" style="margin-top:4px">
-    <label class="col" style="margin-top:6px">Thème couleur<select id="obTheme"></select></label>
-    <div class="row" style="margin-top:10px"><button id="obSave" class="go">Enregistrer &amp; démarrer</button><button id="obSkip">Passer</button></div>
+  <div class="box" style="max-width:500px">
+    <div id="obStep1">
+      <div class="ob-hero">
+        <img src="icone_mccs.ico" alt="" class="ob-app-ico">
+        <div>
+          <h4 id="obTitle" style="margin:0">MCCS Broadcast Pro</h4>
+          <span class="badge ok" style="margin-top:3px">100 % Gratuit • Open Source • Hors-ligne</span>
+        </div>
+      </div>
+      <div class="ob-dedic" style="margin-top:10px">
+        Développé par <b>Betsaleel_lna</b> — <b>Ministère Chrétien du Combat Spirituel (Siège de Grenoble)</b> pour aider les églises à mieux utiliser OBS Studio et à être plus libres dans leur diffusion.<br>
+        <span style="opacity:.92">Questions, idées d'amélioration, collaboration ou envie de développer un logiciel : <a href="mailto:Adonnayndalago@gmail.com" style="color:var(--or)">Adonnayndalago@gmail.com</a></span>
+      </div>
+      <div class="ob-highlights">
+        <div>📖 Projection Bible bilingue</div>
+        <div>🎵 Louange &amp; IA YouTube/Whisper</div>
+        <div>📺 Tour de contrôle OBS &amp; Écran 2</div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="obNext" class="go">Personnaliser mon église →</button>
+        <button id="obSkip1">Passer</button>
+      </div>
+    </div>
+
+    <div id="obStep2" style="display:none">
+      <h4 style="margin:0 0 4px">Étape 2/2 — Votre église, vos couleurs &amp; vos logos</h4>
+      <p class="mut" style="margin-bottom:6px">Remplacez les informations par défaut par celles de votre église (modifiable à tout moment dans Réglages) :</p>
+      <input id="obOrg0" placeholder="Nom de votre église (ex. Église Vie Nouvelle)">
+      <input id="obOrg1" placeholder="Sous-titre / Ministère (ex. Louange &amp; Parole)" style="margin-top:4px">
+      <input id="obOrg2" placeholder="Ville / Siège (ex. Lyon)" style="margin-top:4px">
+      <input id="obAddr" placeholder="Adresse complète" style="margin-top:4px">
+      <div class="row" style="margin-top:6px;flex-wrap:wrap">
+        <label class="col" style="min-width:160px">Bible principale<select id="obBibV1"></select></label>
+        <label class="fix" style="align-self:flex-end;padding-bottom:5px"><input type="checkbox" id="obDual"> 2 versions</label>
+      </div>
+      <div class="row" id="obRowV2" style="display:none;margin-top:3px"><label class="col">Bible secondaire<select id="obBibV2"></select></label></div>
+      <label class="col" style="margin-top:6px">Thème couleur<select id="obTheme"></select></label>
+      <div class="ob-colors">
+        <label class="ob-col-item"><span>Fond principal</span><input type="color" id="obColBg"><input type="text" id="obHexBg" maxlength="7" placeholder="#141A5E"></label>
+        <label class="ob-col-item"><span>Bandeaux / Dégradé</span><input type="color" id="obColBand"><input type="text" id="obHexBand" maxlength="7" placeholder="#15329C"></label>
+        <label class="ob-col-item"><span>Accent / Or</span><input type="color" id="obColAccent"><input type="text" id="obHexAccent" maxlength="7" placeholder="#F5D033"></label>
+      </div>
+      <h5 style="margin:9px 0 4px">Vos logos &amp; image de fond (optionnel)</h5>
+      <div id="obLogoPickers" class="ob-logos"></div>
+      <input type="file" id="obLogoFile" accept="image/*" hidden>
+      <h5 style="margin:9px 0 4px">Offrandes (QR Code) &amp; Logo coin (optionnel)</h5>
+      <input id="obDonTxt" placeholder="Texte offrandes (ex. IBAN, PayPal, Mobile Money…)">
+      <input id="obDonUrl" placeholder="Lien de don pour QR Code (ex. https://helloasso.com/…)" style="margin-top:4px">
+      <label style="margin-top:5px"><input type="checkbox" id="obCornerOn"> Afficher mon logo principal en petit coin haut-droit sur le live</label>
+      <label style="margin-top:4px"><input type="checkbox" id="obSaveAsTpl" checked> Enregistrer cette configuration comme Template réutilisable</label>
+      <div class="row" style="margin-top:10px">
+        <button id="obBack" class="sm fix">← Retour</button>
+        <button id="obSave" class="go">Enregistrer &amp; démarrer</button>
+        <button id="obSkip">Passer</button>
+      </div>
+    </div>
   </div>
 </div>
 

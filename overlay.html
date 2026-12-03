@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Overlay — Régie culte MCCS (1920×1080 transparent)</title>
+<title>Overlay — Broadcast Pro (1920×1080 transparent)</title>
 <!--
   Source Navigateur OBS :  http://localhost:8800/overlay.html   largeur 1920 · hauteur 1080
   Paramètres d'URL facultatifs :
@@ -146,6 +146,7 @@
   'use strict';
   const q = new URLSearchParams(location.search);
   const TARGET = q.get('target') || 'live';
+  const FORCE_MUTE = q.get('mute') === '1';
   const OUT_MODE = q.get('out') === '1' || !!q.get('outBg');
   const OUT_FIT = q.get('fit') === '1';
   const SHOW = (q.get('show') || 'lower,verse,song,sticker,corner,media').split(',').map(s => s.trim());
@@ -414,9 +415,9 @@
       vd.style.display = 'block';
       if (vd.getAttribute('data-rel') !== p.rel) { vd.setAttribute('data-rel', p.rel); vd.src = url; }
       vd.loop = !!p.loop;
-      vd.muted = (TARGET !== 'live') || !p.sound;
+      vd.muted = FORCE_MUTE || (TARGET !== 'live') || !p.sound;
       vd.currentTime = 0;
-      vd.play().catch(() => {});
+      vd.play().catch(() => { vd.muted = true; return vd.play().catch(() => {}); });
       showEl(box);
     } else {
       vd.pause(); vd.style.display = 'none'; vd.removeAttribute('src'); vd.removeAttribute('data-rel'); vd.load();

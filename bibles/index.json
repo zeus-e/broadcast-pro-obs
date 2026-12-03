@@ -34,5 +34,32 @@
     "lang": "en",
     "verseCount": 31102,
     "file": "KJV1769.json"
+  },
+  {
+    "code": "SG2007",
+    "abbr": "SG21",
+    "name": "Bible Segond 21 (2007)",
+    "language": "French",
+    "lang": "fr",
+    "verseCount": 31169,
+    "file": "SG2007.json"
+  },
+  {
+    "code": "BDS2015",
+    "abbr": "BDS",
+    "name": "La Bible du Semeur (2015)",
+    "language": "French",
+    "lang": "fr",
+    "verseCount": 31112,
+    "file": "BDS2015.json"
+  },
+  {
+    "code": "PDV2000",
+    "abbr": "PDV",
+    "name": "Bible Parole de Vie (2000)",
+    "language": "French",
+    "lang": "fr",
+    "verseCount": 30870,
+    "file": "PDV2000.json"
   }
 ]

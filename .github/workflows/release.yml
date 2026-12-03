@@ -50,7 +50,9 @@ jobs:
 
       - name: Run unit tests
         run: |
+          python -m unittest tests/test_obs_analyzer.py -v
           python tests/test_bibleshow.py
+          python tests/test_youtube_lyrics.py
           node tests/test_refs.js
 
       - name: Build unsigned PyInstaller bundle

@@ -2,6 +2,8 @@
 
 [![Get it from Microsoft](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9NQ8CP3QTGK4)
 
+📘 **Nouveau sur Broadcast Pro ?** Consultez le **[Mode d’emploi pas à pas pour débutants (FR)](LISEZMOI.md)** ou téléchargez le **[Guide PDF illustré (5 pages)](docs/Mode_Emploi_Broadcast_Pro_Debutant.pdf)**.
+
 **MCCS Broadcast Pro** is a free, local-first, Open-Source (MIT) broadcast control suite designed for OBS Studio, churches, and live community events.
 
 ## Features
@@ -26,3 +28,8 @@
    python serveur.py
    ```
 2. See [LISEZMOI.md](LISEZMOI.md) for detailed French setup instructions, or run `python MCCS_Broadcast_Pro.py` for the desktop window.
+
+## Author, Mission & Contact
+Developed by **Betsaleel_lna** — **Ministère Chrétien du Combat Spirituel (Siège de Grenoble)** to help churches use OBS Studio more effectively and enjoy greater freedom in their broadcasts.
+
+- Questions, feature ideas, collaboration, or custom software development: **<Adonnayndalago@gmail.com>**

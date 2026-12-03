@@ -4,7 +4,7 @@
 
 #define MyAppName "Broadcast Pro — Régie Culte & OBS"
 #define MyAppShort "Broadcast Pro"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.1.0"
 #define MyAppPublisher "MCCS Broadcast Pro"
 #define MyAppExeName "MCCS_Broadcast_Pro.exe"
 

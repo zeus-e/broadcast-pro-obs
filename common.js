@@ -13,11 +13,17 @@
   });
 
   const THEME_PRESETS = Object.freeze({
-    mccs:     { label: 'Bleu & Or (Officiel MCCS)',  nuit: '#141A5E', roi1: '#0B1D6E', roi2: '#15329C', indigo: '#2A175E', or: '#F5D033', orDeg: '#D4AF37', blanc: '#FFFFFF' },
+    mccs:     { label: 'Bleu & Or (Classique)',      nuit: '#141A5E', roi1: '#0B1D6E', roi2: '#15329C', indigo: '#2A175E', or: '#F5D033', orDeg: '#D4AF37', blanc: '#FFFFFF' },
     pourpre:  { label: 'Pourpre Royal & Or',         nuit: '#260D3D', roi1: '#1A0830', roi2: '#4B1D7A', indigo: '#3C135E', or: '#F5D033', orDeg: '#D4AF37', blanc: '#FFFFFF' },
     emeraude: { label: 'Émeraude & Or',              nuit: '#0C3328', roi1: '#07241B', roi2: '#125E49', indigo: '#0E4234', or: '#F5D033', orDeg: '#D4AF37', blanc: '#FFFFFF' },
     bordeaux: { label: 'Bordeaux & Champagne',       nuit: '#45111E', roi1: '#2B0811', roi2: '#7A1E34', indigo: '#571426', or: '#F3D37A', orDeg: '#C9A449', blanc: '#FFFFFF' },
     noir_or:  { label: 'Noir Broadcast & Or',        nuit: '#12141A', roi1: '#0B0D12', roi2: '#252A38', indigo: '#1E2230', or: '#F5D033', orDeg: '#D4AF37', blanc: '#FFFFFF' }
+  });
+
+  const TEMPLATE_STARTERS = Object.freeze({
+    classique:  { label: 'Culte Classique (Bleu & Or • Condensée)', themeId: 'mccs', fontFamily: 'condensed', overlayPos: 'bottom', animStyle: 'slide', cardOpacity: 96 },
+    jeunesse:   { label: 'Jeunesse / Louange Moderne (Pourpre • Moderne)', themeId: 'pourpre', fontFamily: 'modern', overlayPos: 'bottom', animStyle: 'fade', cardOpacity: 92 },
+    conference: { label: 'Conférence / Sobriété (Noir & Or • Classique)', themeId: 'noir_or', fontFamily: 'classic', overlayPos: 'bottom', animStyle: 'zoom', cardOpacity: 95 }
   });
 
   function hexRgb(hex) {
@@ -168,6 +174,10 @@
     }
     return PLACEHOLDERS[key] ? PLACEHOLDERS[key]() : null;
   }
+  async function hasCustomLogo(key) {
+    if (serverLogos.has(key)) return true;
+    try { return !!(await idb.get('logos', key)); } catch (e) { return false; }
+  }
   async function saveLogo(key, fileOrNull) {
     if (fileOrNull) await idb.put('logos', key, fileOrNull); else await idb.del('logos', key);
     if (location.protocol.startsWith('http')) {
@@ -189,7 +199,7 @@
   function applyStateToLS(st) {
     if (!st || typeof st !== 'object') return;
     if (Array.isArray(st.hasLogos)) serverLogos = new Set(st.hasLogos);
-    ['style', 'programme', 'settings', 'live', 'media', 'corner', 'layers', 'onboarded', 'chants', 'intervenants', 'conducteur', 'recentVerses', 'countdown', 'ticker', 'sermon', 'stageMsg', 'stageTimer', 'sites'].forEach(k => {
+    ['style', 'programme', 'settings', 'live', 'media', 'corner', 'layers', 'onboarded', 'chants', 'intervenants', 'conducteur', 'recentVerses', 'countdown', 'ticker', 'sermon', 'stageMsg', 'stageTimer', 'sites', 'activeSite'].forEach(k => {
       if (k in st) ls.set('mccs.' + k, st[k]);
     });
   }
@@ -274,9 +284,9 @@
   }
 
   global.MCCS = {
-    PALETTE, THEME_PRESETS, DEFAULT_STYLE, DEFAULT_PROGRAMME, DEFAULT_SETTINGS,
+    PALETTE, THEME_PRESETS, TEMPLATE_STARTERS, DEFAULT_STYLE, DEFAULT_PROGRAMME, DEFAULT_SETTINGS,
     ls, clone, getStyle, getTheme, applyThemeVars, getProgramme, getSettings, idb,
-    LOGO_KEYS, logoURL, saveLogo, visuelURL, blobToDataURL, loadServerState,
+    LOGO_KEYS, logoURL, saveLogo, hasCustomLogo, visuelURL, blobToDataURL, loadServerState,
     send, on, norm, uid, esc, fitFont
   };
 })(window);

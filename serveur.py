@@ -207,19 +207,9 @@ def is_obs_running() -> bool:
 
 
 def obs_scan():
-    sdir = obs_gen.scenes_dir()
-    cols = []
-    if sdir.exists():
-        for p in sorted(sdir.glob("*.json")):
-            if not p.is_file():
-                continue
-            try:
-                i = obs_gen.inventory(p)
-                cols.append({"file": p.name, "name": i["name"], "scenes": len(i["scenes"]),
-                             "cameras": len(i["cameras"]), "audio": len(i["audio"])})
-            except Exception:
-                pass
-    return {"dir": str(sdir), "exists": sdir.exists(), "obsRunning": is_obs_running(), "collections": cols}
+    res = obs_gen.analyze_obs_workspace()
+    res["obsRunning"] = is_obs_running()
+    return res
 
 
 def obs_install(mode: str, port: int):
@@ -228,11 +218,15 @@ def obs_install(mode: str, port: int):
     sdir.mkdir(parents=True, exist_ok=True)
     work = DATA_DIR / "obs"
     work.mkdir(exist_ok=True)
-    generated = []
-    if mode in ("copy", "both") and sdir.exists():
+    user_paths = []
+    if sdir.exists():
         for p in sorted(sdir.glob("*.json")):
-            if "MCCS" in p.stem or p.stem in ("Culte_MCCS_Grenoble", "collection_scenes_obs"):
-                continue
+            if p.is_file() and not obs_gen._is_mccs_file(p):
+                user_paths.append(p)
+    active_name = obs_gen.active_obs_collection(sdir) if sdir.exists() else ""
+    generated = []
+    if mode in ("copy", "both") and user_paths:
+        for p in user_paths:
             try:
                 i = obs_gen.inventory(p)
                 if len(i["scenes"]) >= 2:
@@ -248,19 +242,24 @@ def obs_install(mode: str, port: int):
         except Exception:
             pass
         tpl = work / "collection_scenes_obs.json"
-        tpl.write_text(json.dumps(obs_gen.build_template(base_url, church), ensure_ascii=False, indent=4), encoding="utf-8")
+        tpl.write_text(
+            json.dumps(
+                obs_gen.build_template(base_url, church, source_collections=user_paths, active_name=active_name),
+                ensure_ascii=False,
+                indent=4,
+            ),
+            encoding="utf-8",
+        )
         generated.append(tpl)
 
-    installed = []
-    for f in generated:
-        target = sdir / f.name
-        n = 1
-        while target.exists():
-            target = sdir / f"{f.stem}_{n}{f.suffix}"
-            n += 1
-        target.write_bytes(f.read_bytes())
-        installed.append(target.name)
-    return {"ok": True, "dir": str(sdir), "installed": installed, "obsRunning": is_obs_running()}
+    installed_paths = obs_gen.safe_install(generated, sdir, replace_mccs=True)
+    return {
+        "ok": True,
+        "dir": str(sdir),
+        "installed": [p.name for p in installed_paths],
+        "obsRunning": is_obs_running(),
+        "usedSmartSources": bool(user_paths),
+    }
 
 
 MAX_IMAGE_BYTES = 25 * 1024 * 1024
@@ -321,6 +320,13 @@ def read_obs_ws_config() -> dict:
     return out
 
 
+VIDEO_INPUT_KINDS = {
+    "dshow_input", "av_capture_input", "av_capture_input_v2", "v4l2_input",
+    "monitor_capture", "window_capture", "game_capture", "display_capture",
+    "xshm_input", "pipewire-screen-capture-source", "ffmpeg_source", "vlc_source",
+}
+
+
 class ObsWsBridge:
     """Client OBS WebSocket v5 pur Python (lecture auto config.json sans exposer le mot de passe)."""
 
@@ -330,10 +336,13 @@ class ObsWsBridge:
         self._started = False
         self._req_seq = 0
         self._override = None
+        self._shot_cache = {}
+        self._shot_inflight = {}
+        self._input_settings_req = {}
         self._state = {
             "configured": False, "enabled": True, "port": 4455,
             "connected": False, "authError": False,
-            "scene": "", "scenes": [],
+            "scene": "", "scenes": [], "videoInputs": [], "audioRoutedInputs": [],
             "streaming": False, "streamTimecode": "00:00:00",
             "recording": False, "recordTimecode": "00:00:00",
         }
@@ -408,17 +417,80 @@ class ObsWsBridge:
         except Exception:
             return False
 
-    def request(self, req_type: str, req_data: dict = None) -> bool:
+    def request_id(self, req_type: str, req_data: dict = None) -> str:
         with self._lock:
             self._req_seq += 1
             rid = f"srv_{self._req_seq}"
         d = {"requestType": req_type, "requestId": rid}
         if req_data:
             d["requestData"] = req_data
-        return self._send_json({"op": 6, "d": d})
+        return rid if self._send_json({"op": 6, "d": d}) else ""
+
+    def request(self, req_type: str, req_data: dict = None) -> bool:
+        return bool(self.request_id(req_type, req_data))
 
     def set_scene(self, scene_name: str) -> bool:
         return self.request("SetCurrentProgramScene", {"sceneName": scene_name})
+
+    def get_multiview(self, targets: list[str] | None = None, width: int = 360, kind: str = "scenes") -> dict:
+        with self._lock:
+            st = dict(self._state)
+            if not st.get("connected") or not self._sock:
+                return {
+                    "connected": False, "scene": "", "scenes": [],
+                    "videoInputs": [], "shots": {},
+                    "streaming": False, "recording": False,
+                }
+            all_names = [v["name"] for v in (st.get("videoInputs") or [])] if kind == "inputs" else list(st.get("scenes") or [])
+            if targets:
+                allowed = set(all_names)
+                chosen = [t for t in targets if t in allowed][:24]
+            else:
+                chosen = all_names[:24]
+            now = time.monotonic()
+            shots = {}
+            to_fetch = []
+            for name in chosen:
+                ck = f"{kind}:{name}"
+                cached = self._shot_cache.get(ck)
+                if cached and (now - cached[0]) < 0.7:
+                    shots[name] = cached[1]
+                else:
+                    to_fetch.append((name, ck))
+
+        w = max(160, min(640, int(width or 360)))
+        waiters = []
+        for name, ck in to_fetch:
+            ev = threading.Event()
+            rid = self.request_id(
+                "GetSourceScreenshot",
+                {"sourceName": name, "imageFormat": "jpeg", "imageWidth": w, "imageCompressionQuality": 62},
+            )
+            if rid:
+                with self._lock:
+                    self._shot_inflight[rid] = (name, ck, ev)
+                waiters.append((name, ck, rid, ev))
+
+        deadline = time.monotonic() + 0.9
+        for name, ck, rid, ev in waiters:
+            rem = max(0.0, deadline - time.monotonic())
+            if rem > 0:
+                ev.wait(rem)
+            with self._lock:
+                self._shot_inflight.pop(rid, None)
+                cached = self._shot_cache.get(ck)
+                if cached:
+                    shots[name] = cached[1]
+
+        return {
+            "connected": True,
+            "scene": st.get("scene") or "",
+            "scenes": list(st.get("scenes") or []),
+            "videoInputs": list(st.get("videoInputs") or []),
+            "streaming": bool(st.get("streaming")),
+            "recording": bool(st.get("recording")),
+            "shots": shots,
+        }
 
     def _connect_once(self, host: str, port: int, password: str):
         key = base64.b64encode(os.urandom(16)).decode("ascii")
@@ -468,7 +540,7 @@ class ObsWsBridge:
                 msg = json.loads(payload.decode("utf-8"))
                 op, d = msg.get("op"), msg.get("d") or {}
                 if op == 0:
-                    id_d = {"rpcVersion": 1, "eventSubscriptions": 68}
+                    id_d = {"rpcVersion": 1, "eventSubscriptions": 76}
                     auth = d.get("authentication")
                     if auth:
                         sec = base64.b64encode(hashlib.sha256((password + auth["salt"]).encode("utf-8")).digest()).decode("ascii")
@@ -479,25 +551,69 @@ class ObsWsBridge:
                         self._state["connected"] = True
                         self._state["authError"] = False
                     self.request("GetSceneList")
+                    self.request("GetInputList")
                     self.request("GetStreamStatus")
                     self.request("GetRecordStatus")
                     last_poll = time.monotonic()
                 elif op == 7:
                     rt = d.get("requestType")
+                    rid = d.get("requestId")
                     rd = d.get("responseData") or {}
                     ok = bool((d.get("requestStatus") or {}).get("result"))
-                    if not ok:
+                    if rt == "GetSourceScreenshot":
+                        with self._lock:
+                            slot = self._shot_inflight.pop(rid, None)
+                            if slot:
+                                name, ck, ev = slot
+                                if ok and rd.get("imageData"):
+                                    self._shot_cache[ck] = (time.monotonic(), rd["imageData"])
+                                ev.set()
                         continue
+                    if not ok:
+                        if rt == "GetInputSettings":
+                            with self._lock:
+                                self._input_settings_req.pop(rid, None)
+                        continue
+                    to_check_browsers = []
+                    to_route = None
                     with self._lock:
                         if rt == "GetSceneList":
                             self._state["scenes"] = [x.get("sceneName", "") for x in reversed(rd.get("scenes") or []) if x.get("sceneName")]
                             self._state["scene"] = rd.get("currentProgramSceneName") or ""
+                        elif rt == "GetInputList":
+                            vids = []
+                            for inp in rd.get("inputs") or []:
+                                kind = str(inp.get("unversionedInputKind") or inp.get("inputKind") or "")
+                                iname = inp.get("inputName", "")
+                                if kind in VIDEO_INPUT_KINDS or "ndi" in kind.lower():
+                                    vids.append({"name": iname, "kind": kind})
+                                if kind == "browser_source" and iname:
+                                    to_check_browsers.append(iname)
+                            self._state["videoInputs"] = [v for v in vids if v["name"]]
+                        elif rt == "GetInputSettings":
+                            bname = self._input_settings_req.pop(rid, "")
+                            iset = rd.get("inputSettings") or {}
+                            url = str(iset.get("url") or "").lower()
+                            if bname and ("overlay.html" in url or ":8800/" in url):
+                                routed = list(self._state.get("audioRoutedInputs") or [])
+                                if bname not in routed:
+                                    routed.append(bname)
+                                self._state["audioRoutedInputs"] = routed
+                                if not iset.get("reroute_audio"):
+                                    to_route = bname
                         elif rt == "GetStreamStatus":
                             self._state["streaming"] = bool(rd.get("outputActive"))
                             self._state["streamTimecode"] = str(rd.get("outputTimecode") or "00:00:00").split(".")[0]
                         elif rt == "GetRecordStatus":
                             self._state["recording"] = bool(rd.get("outputActive"))
                             self._state["recordTimecode"] = str(rd.get("outputTimecode") or "00:00:00").split(".")[0]
+                    for bname in to_check_browsers:
+                        qrid = self.request_id("GetInputSettings", {"inputName": bname})
+                        if qrid:
+                            with self._lock:
+                                self._input_settings_req[qrid] = bname
+                    if to_route:
+                        self.request("SetInputSettings", {"inputName": to_route, "inputSettings": {"reroute_audio": True}, "overlay": True})
                     self._emit_if_changed()
                 elif op == 5:
                     et = d.get("eventType") or ""
@@ -508,6 +624,8 @@ class ObsWsBridge:
                         self._emit_if_changed()
                     elif et in ("SceneListChanged", "SceneCreated", "SceneRemoved", "SceneNameChanged"):
                         self.request("GetSceneList")
+                    elif et in ("InputCreated", "InputRemoved", "InputNameChanged"):
+                        self.request("GetInputList")
                     elif et == "StreamStateChanged":
                         with self._lock:
                             self._state["streaming"] = bool(ed.get("outputActive"))
@@ -523,6 +641,10 @@ class ObsWsBridge:
         finally:
             with self._lock:
                 self._sock = None
+                for _, _, ev in self._shot_inflight.values():
+                    ev.set()
+                self._shot_inflight.clear()
+                self._input_settings_req.clear()
                 was = self._state["connected"]
                 self._state["connected"] = False
                 if was:
@@ -683,6 +805,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json(obs_scan())
         if parsed.path == "/api/obs-status":
             return self.send_json(OBS_BRIDGE.public_status())
+        if parsed.path == "/api/obs-multiview":
+            if not self._is_local_client():
+                return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
+            qs = urllib.parse.parse_qs(parsed.query or "")
+            kind = str((qs.get("kind") or ["scenes"])[0] or "scenes")
+            if kind not in ("scenes", "inputs"):
+                kind = "scenes"
+            try:
+                width = int((qs.get("width") or ["360"])[0])
+            except ValueError:
+                width = 360
+            raw_t = (qs.get("targets") or [""])[0]
+            targets = [t.strip() for t in raw_t.split("|") if t.strip()] if raw_t else None
+            return self.send_json(OBS_BRIDGE.get_multiview(targets=targets, width=width, kind=kind))
         if parsed.path == "/api/session":
             is_loc = self._is_local_client()
             role = "operator" if is_loc else ("tablet" if self._has_tablet_token() else "readonly")

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MCCS Broadcast Pro — Tour de contrôle OBS (Vue multiple)</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #070a12; color: #f8fafc; font-family: "Segoe UI", system-ui, sans-serif; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+    padding: 10px 14px; background: #0f1629; border-bottom: 1px solid rgba(255,255,255,.12);
+  }
+  header b { color: #f5d033; font-size: 14px; letter-spacing: .04em; }
+  .pill { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: #1e293b; color: #cbd5e1; }
+  .pill.live { background: #dc2626; color: #fff; }
+  button, select, input {
+    background: #172036; color: #f8fafc; border: 1px solid rgba(255,255,255,.18);
+    border-radius: 8px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  button.on { background: #1d4ed8; border-color: rgba(245,208,51,.5); }
+  main { padding: 14px; }
+  #stat { font-size: 12.5px; color: #94a3b8; margin-bottom: 10px; }
+  #grid {
+    display: grid; gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  }
+  .tile {
+    display: flex; flex-direction: column; padding: 0; overflow: hidden;
+    border-radius: 10px; border: 2px solid rgba(255,255,255,.14); background: #04060c;
+    transition: border-color .15s ease, transform .12s ease;
+  }
+  .tile:hover { border-color: #f5d033; transform: translateY(-2px); }
+  .tile.live { border-color: #ef4444; box-shadow: 0 0 0 2px rgba(239,68,68,.35), 0 10px 26px rgba(239,68,68,.24); }
+  .thumb { position: relative; width: 100%; aspect-ratio: 16/9; background: #020308; display: flex; align-items: center; justify-content: center; }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tag {
+    position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 800; background: rgba(9,13,24,.85); color: #e2e8f0;
+  }
+  .tile.live .tag { background: #ef4444; color: #fff; }
+  .foot {
+    padding: 8px 10px; background: #0f1629; display: flex; justify-content: space-between;
+    align-items: center; gap: 8px; font-size: 13px; font-weight: 700; width: 100%;
+  }
+  .foot span:last-child { font-size: 11px; color: #94a3b8; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <b>📺 TOUR DE CONTRÔLE — VUE MULTIPLE OBS</b>
+  <span id="obsPill" class="pill">OBS : —</span>
+  <button class="on" data-k="scenes">🎬 Scènes OBS</button>
+  <button data-k="inputs">🎥 Caméras &amp; Sources</button>
+  <input id="search" type="search" placeholder="Filtrer…" style="width:180px;cursor:text">
+  <select id="rate">
+    <option value="700">Rapide (0.7 s)</option>
+    <option value="1200" selected>Normal (1.2 s)</option>
+    <option value="2500">Éco (2.5 s)</option>
+  </select>
+</header>
+<main>
+  <div id="stat">Connexion à OBS…</div>
+  <div id="grid"></div>
+</main>
+<script>
+let KIND = 'scenes', SCENE_MAP = {}, TILES = new Map(), BUSY = false, T = null;
+fetch('/api/obs-scan', { cache: 'no-store' }).then(r => r.json()).then(d => {
+  if (d && d.videoToScene) SCENE_MAP = d.videoToScene;
+}).catch(() => {});
+
+async function switchTo(name, allScenes) {
+  let target = name;
+  if (KIND === 'inputs') {
+    target = SCENE_MAP[name] || allScenes.find(s => s.toLowerCase().includes(name.toLowerCase())) || '';
+    if (!target) return;
+  }
+  await fetch('/api/obs-scene', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sceneName: target })
+  });
+}
+
+function render(d) {
+  const pill = document.getElementById('obsPill'), stat = document.getElementById('stat'), grid = document.getElementById('grid');
+  if (!d || !d.connected) {
+    pill.textContent = 'OBS : déconnecté'; pill.className = 'pill';
+    stat.textContent = 'OBS WebSocket déconnecté — activez Outils › Paramètres serveur WebSocket dans OBS (port 4455).';
+    grid.innerHTML = ''; TILES.clear(); grid.dataset.sig = ''; return;
+  }
+  pill.textContent = 'OBS : ' + (d.scene || 'connecté'); pill.className = 'pill live';
+  const q = document.getElementById('search').value.trim().toLowerCase();
+  const list = (KIND === 'inputs'
+    ? (d.videoInputs || []).map(v => ({ name: v.name, sub: v.kind || 'source' }))
+    : (d.scenes || []).map(s => ({ name: s, sub: s === d.scene ? 'EN DIRECT' : 'Cliquer' }))
+  ).filter(x => !q || x.name.toLowerCase().includes(q));
+  stat.textContent = list.length + (KIND === 'inputs' ? ' caméra(s) / source(s)' : ' scène(s) OBS') + ' · Cliquez sur une tuile pour passer en direct.';
+  const sig = list.map(x => KIND + ':' + x.name).join('\n');
+  if (grid.dataset.sig !== sig) {
+    grid.innerHTML = ''; TILES.clear(); grid.dataset.sig = sig;
+    list.forEach((it, idx) => {
+      const btn = document.createElement('button'); btn.className = 'tile'; btn.type = 'button';
+      btn.innerHTML = '<div class="thumb"><img><span class="tag"></span></div><div class="foot"><span></span><span></span></div>';
+      const img = btn.querySelector('img'); img.style.display = 'none'; img.alt = it.name;
+      btn.querySelector('.foot span').textContent = it.name;
+      btn.onclick = () => switchTo(it.name, d.scenes || []);
+      grid.appendChild(btn);
+      TILES.set(it.name, { btn, img, tag: btn.querySelector('.tag'), sub: btn.querySelector('.foot span:last-child'), idx: idx + 1 });
+    });
+  }
+  list.forEach(it => {
+    const slot = TILES.get(it.name); if (!slot) return;
+    const isLive = KIND === 'scenes' && it.name === d.scene;
+    slot.btn.classList.toggle('live', isLive);
+    slot.tag.textContent = isLive ? '● EN DIRECT' : String(slot.idx);
+    slot.sub.textContent = KIND === 'scenes' ? (isLive ? 'LIVE' : 'Passer en direct') : it.sub;
+    const src = d.shots && d.shots[it.name];
+    if (src) { slot.img.src = src; slot.img.style.display = 'block'; }
+  });
+}
+
+async function tick() {
+  if (BUSY) return;
+  BUSY = true;
+  try {
+    const r = await fetch('/api/obs-multiview?kind=' + encodeURIComponent(KIND) + '&width=440', { cache: 'no-store' });
+    if (r.ok) render(await r.json());
+  } catch (e) {}
+  BUSY = false;
+  T = setTimeout(tick, +document.getElementById('rate').value || 1200);
+}
+
+document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+  KIND = b.dataset.k;
+  document.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('on', x === b));
+  clearTimeout(T); tick();
+});
+document.getElementById('search').oninput = () => { clearTimeout(T); tick(); };
+tick();
+</script>
+</body>
+</html>

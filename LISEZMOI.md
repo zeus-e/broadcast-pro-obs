@@ -1,71 +1,120 @@
-# Régie OBS — Culte MCCS Grenoble (100 % hors ligne)
+# Mode d’emploi — MCCS Broadcast Pro (Guide Débutant & Régie)
 
-Pilotez versets, chants, bandeaux et programme **depuis un dock dans OBS Studio**, sans changer d'application.
+Bienvenue dans **MCCS Broadcast Pro** ! Ce guide explique étape par étape comment installer et utiliser le logiciel, **même si vous débutez complètement** en régie vidéo ou avec OBS Studio.
 
-## 1. Démarrage rapide
+> 📥 **Version PDF imprimable et illustrée (5 pages avec captures annotées) :** [Mode_Emploi_Broadcast_Pro_Debutant.pdf](docs/Mode_Emploi_Broadcast_Pro_Debutant.pdf)
 
-1. **Bibles** : copiez vos modules BibleShow dans `bibles_source/` (`LSG1910.bib`, `MNB2020.bib`, `NVI2011.bib`, `KJV1769.bib`), puis :
-   ```
-   python -m venv .venv && .venv\Scripts\activate
-   pip install -r requirements.txt
-   python convert_bibleshow.py
-   ```
-   → crée `bibles/*.json` + `bibles/index.json`. (`python convert_bibleshow.py --inspect LSG1910.bib` affiche les tables si un module a une structure inattendue.)
-2. **Serveur local** (indispensable, voir §5) : double-clic sur `lancer_regie.bat` (ou `python serveur.py`). Laissez la fenêtre ouverte.
-3. **Dock OBS** : *Docks › Docks de navigateur personnalisés* → Nom `Régie MCCS`, URL `http://localhost:8800/dock.html`.
-4. **Scènes** : voir §3.
+---
 
-## 2. Contenu du dossier
+## 1. Installer le logiciel
 
-| Fichier | Rôle |
-|---|---|
-| `dock.html` | Régie (5 onglets, Aperçu privé / En direct, raccourcis, voix) |
-| `overlay.html` | Calque transparent 1920×1080 : versets, chants, bandeaux |
-| `programme.html` | Affiche 1920×1080 modifiable en direct + export PNG |
-| `common.js` | Noyau partagé (palette, BroadcastChannel, IndexedDB/localStorage) |
-| `books_i18n.js` | 66 livres FR / Lingala / Portugais / Anglais + analyse des références (tapées ou dictées) |
-| `convert_bibleshow.py` | `.bib` (Access Jet 4) → `.json`, via `access-parser` (pur Python) |
-| `voice_bridge.py` | Secours vocal Python (`faster-whisper`, `ws://localhost:8765`) |
-| `serveur.py`, `lancer_regie.bat` | Serveur local 127.0.0.1 (aucun accès Internet) |
-| `sw.js` | Met en cache la bibliothèque vocale pour l'usage hors ligne |
-| `generer_scenes_obs.py` | Analyse d'OBS + génère la copie sécurisée et la collection modèle |
-| `collection_scenes_obs.json` | Collection modèle : 7 scènes + scène imbriquée « Caméra » + audio global |
-| `obs/` | Rapport `analyse_obs.md` et copie sécurisée de votre collection |
-| `tests/` | Tests (`node tests/test_refs.js`, `node tests/cdp_test.js`) |
+### Option A — Microsoft Store *(recommandé, 1 clic)*
+1. Installez **MCCS Broadcast Pro** depuis le [Microsoft Store](https://apps.microsoft.com/detail/9NQ8CP3QTGK4).
+2. Aucune alerte Windows SmartScreen : les mises à jour se font automatiquement.
 
-## 3. Scènes OBS
+### Option B — Installateur Windows (`Setup_Broadcast_Pro.exe`)
+1. Téléchargez `Setup_Broadcast_Pro.exe` depuis les [GitHub Releases](https://github.com/zeus-e/broadcast-pro-obs/releases).
+2. Si Windows affiche l’écran bleu SmartScreen au tout premier lancement, cliquez sur **Informations complémentaires** → **Exécuter quand même**.
 
-`python generer_scenes_obs.py` (lecture seule dans OBS) :
+---
 
-- Rapport de votre configuration : `obs/analyse_obs.md`.
-- **Copie sécurisée** de chaque collection existante : `obs/<nom>_MCCS_copie.json`. L'original n'est jamais modifié. Dans la copie, chaque scène reçoit **tout en haut** `MCCS Overlay` (visible) et `MCCS Programme` (masqué : cochez l'œil pour l'afficher).
-- **Collection modèle** `collection_scenes_obs.json` : *Avant-culte, Louange, Prédication, Prédication + Versets, Clôture, Fin de culte, Pause / Standby* + scène imbriquée *Caméra* + audio global (Audio du bureau, Micro/Aux). Chaque scène n'utilise que le type d'overlay utile (`?show=lower`, `?show=lower,song`, `?show=lower,verse`).
+## 2. Premier démarrage (30 secondes)
 
-Pour les importer : fermez OBS, lancez `python generer_scenes_obs.py --installer` (copie sous un nouveau nom, n'écrase rien) ou *Collection de scènes › Importer*, puis choisissez la collection. Dans la scène « Caméra », sélectionnez votre périphérique de capture.
+1. Au premier lancement, l’assistant **Bienvenue — Configuration rapide de votre église** apparaît :
+   - Saisissez le nom de votre église, la ville/adresse et choisissez votre couleur.
+   - Cliquez sur **Enregistrer & démarrer** *(ou **Passer** pour configurer plus tard)*.
+2. **Comprendre la règle d’or (Aperçu vs En direct)** :
+   - En haut à gauche, vous voyez deux mini-écrans :
+     - **APERÇU** : ce que **vous préparez en privé** (le public ne le voit pas encore).
+     - **● EN DIRECT** : ce que **la salle / le live voit vraiment**.
+   - Rien ne part à l’écran par accident : il faut cliquer sur **`AFFICHER ⏎`** (ou appuyer sur `Entrée`) pour envoyer l’aperçu en direct.
+3. **Les 3 boutons en haut à droite** :
+   - **`🟢 Mode Débutant` / `⚙ Interface Pro`** : cliquez sur ce bouton en haut à droite pour activer le **Mode Débutant** *(affiche le badge vert `🟢 Mode Débutant`, masque les réglages complexes pendant le culte sans jamais effacer votre configuration)*.
+   - **`🎛 Mode Studio ON`** : affiche ou masque l’écran Aperçu si vous préférez travailler plus vite.
+   - **`📽 Écran 2`** : ouvre directement la sortie plein écran vers un vidéoprojecteur, un deuxième écran ou un mélangeur ATEM *(même sans OBS Studio !)*.
 
-## 4. Utilisation en direct
+---
+
+## 3. Les 4 boutons essentiels pendant le culte
+
+Sous les deux écrans, vous avez 4 commandes principales :
+- **`◀ Préc.`** *(touche `↑` ou `Retour arrière`)* : passer au verset ou couplet précédent dans l’aperçu.
+- **`Suiv. ▶`** *(touche `↓` ou `Espace`)* : passer au verset ou couplet suivant dans l’aperçu.
+- **`AFFICHER ⏎`** *(touche `Entrée`)* : envoyer l’aperçu à l’antenne (**● EN DIRECT**).
+- **`EFFACER ⎋`** *(touche `Échap`)* : retirer ce qui est affiché à l’écran.
+
+---
+
+## 4. Utiliser chaque onglet pas à pas
+
+### 📖 Parole (Verset biblique)
+- **Taper une référence** : écrivez par exemple `Jean 3:16` ou `Romains 8:28-30` dans la barre de recherche :
+  - `1ʳᵉ Entrée` → charge en **APERÇU**
+  - `2ᵉ Entrée` → envoie **● EN DIRECT**
+- **Ou cliquer simplement** : utilisez les boutons **Livres → Chapitres → Versets → Texte**, puis cliquez sur un verset.
+- **2 langues côte à côte** : cochez **2 versions** puis choisissez la *Bible principale (V1)* et la *Bible secondaire (V2)*.
+- **Fermer le verset et son cadre** : cliquez sur le bouton rouge **`✕ Fermer`** (ou **`EFFACER ⎋`**).
+- **Ajouter d’autres Bibles** : cliquez sur **`＋ Importer des Bibles (.bib / .json)…`** *(compatible BibleShow `.bib` et `.json`)*.
+
+### 🎵 Louange (Chants & Transcription IA)
+- **Créer un chant manuellement** : cliquez sur **`＋ Nouveau chant`**, entrez le titre et les paroles *(laissez une ligne vide entre chaque couplet)*, puis **Enregistrer**.
+- **Récupérer les paroles d’une vidéo YouTube ou d’un MP3** :
+  1. Cliquez sur **`▶ YouTube / Audio`**.
+  2. Collez un lien YouTube *(ou cliquez sur **`🎵 Importer fichier audio/vidéo`**)*.
+  3. Cliquez sur **`✨ Transcrire`** : le logiciel récupère les sous-titres ou transcrit l’audio localement par IA (**Whisper**, sans clé API).
+  4. Vérifiez/corrigez si besoin puis cliquez sur **Enregistrer**.
+- **Projeter un chant** : cliquez sur le chant dans la liste, puis sur le couplet souhaité, et appuyez sur **`Entrée`** (**`AFFICHER ⏎`**).
+
+### 🎤 Orateur & Bandeaux
+- Ajoutez vos pasteurs/intervenants dans le **Carnet d’intervenants** (`＋ Ajouter`), choisissez leur rôle (`ORATEUR DU JOUR`, `MODÉRATION`, `LOUANGE`, `ANNONCES`), puis cliquez pour afficher leur bandeau à l’écran.
+- Utilisez les **6 bandeaux du culte** en dessous pour vos annonces récurrentes.
+
+### 📋 Conducteur (Préparer le culte à l’avance)
+- Pendant la semaine ou avant le culte : chargez un chant, un verset ou un bandeau en **Aperçu**, puis cliquez sur **`＋ Ajouter l’aperçu`**.
+- Pendant le culte : cliquez simplement sur **`🚀 Diffuser le suivant`** pour enchaîner chaque élément dans l’ordre !
+
+### 🎬 Médias (Images, Vidéos, GIF)
+- Cliquez sur **`📁 Dossier…`** pour choisir votre dossier d’affiches ou vidéos.
+- Cliquez sur un visuel pour le prévisualiser, puis **`Entrée`** pour l’envoyer à l’écran.
+- Cliquez sur **`■ Couper média`** *(ou deux fois `Échap`)* pour le retirer.
+- *(En Interface Pro, la zone **Scène libre façon OBS** permet aussi de placer des GIF/logos librement à l’écran et d’ajuster la **ZONE BIBLE**.)*
+
+### 📅 Programme
+- Modifiez les jours, horaires, le thème de la semaine et cliquez sur **`⬇ Exporter en PNG`** pour obtenir une affiche prête à diffuser (ou à afficher dans OBS).
+
+### 🎛 Réglages
+- **🎨 Apparence** : basculez entre **Mode Débutant** et **Interface Pro**, réglez la taille de texte, la police et le cadre Bible.
+- **🎙 Micro IA** : cliquez sur **`Activer le modèle vocal`** *(1ʳᵉ fois avec Internet pour charger Whisper hors ligne)* puis cochez **Écoute vocale**. *Sécurité : la voix remplit uniquement l’**Aperçu**, jamais le direct sans votre validation.*
+- **⚙ OBS & Écran 2** :
+  - **OBS Studio en 1 clic** : fermez OBS Studio, cliquez sur **`✨ Installer les scènes dans OBS`**, puis rouvrez OBS → toutes les scènes (`MCCS Overlay`, `MCCS Programme`, etc.) sont prêtes sans rien écraser.
+  - **Sans OBS (vidéoprojecteur / ATEM)** : choisissez votre moniteur cible, le fond (*Noir*, *Vert Chroma*, *Thème Église*) puis cliquez sur **`📽 Ouvrir Écran 2`**.
+  - **Tablette / Téléphone Wi-Fi** : scannez le **QR Code** affiché dans `⚙ OBS & Écran 2` depuis une tablette connectée au même Wi-Fi pour proposer des versets ou piloter à distance.
+
+---
+
+## 5. Raccourcis clavier utiles
 
 | Touche | Action |
 |---|---|
-| `↑` / `Retour arrière` | Précédent (aperçu) |
-| `↓` / `Espace` | Suivant (aperçu) |
-| `Entrée` | Envoyer l'aperçu à l'antenne |
-| `Échap` | Effacer l'écran |
-| `Ctrl+Entrée` | Envoyer à l'antenne même depuis un champ de saisie |
+| `↑` ou `Retour arrière` | Verset / couplet précédent (Aperçu) |
+| `↓` ou `Espace` | Verset / couplet suivant (Aperçu) |
+| `Entrée` | Envoyer l’Aperçu **● EN DIRECT** (`AFFICHER`) |
+| `Échap` | Effacer l’affichage à l’antenne (`EFFACER`) |
+| `Ctrl + Entrée` | Envoyer directement même depuis une zone de texte |
 
-Dans le champ de recherche biblique : `Entrée` charge l'aperçu, un 2ᵉ `Entrée` l'envoie à l'antenne. Les bandeaux ont un bouton **Aperçu** et un bouton **Afficher**.
+---
 
-## 5. Pourquoi un petit serveur local ?
+## 6. Problèmes fréquents & solutions rapides
 
-Les pages ouvertes en `file://` n'ont pas d'origine commune dans le navigateur d'OBS : `BroadcastChannel`, `IndexedDB` et le micro ne fonctionneraient pas entre le dock et les sources. `serveur.py` écoute **uniquement sur 127.0.0.1** et sert ce dossier ; tout reste sur l'ordinateur. Pour changer de port : `python serveur.py --port 8801` puis adaptez les URL (et `--base` du générateur de scènes).
+- **Rien n’apparaît sur mon live OBS** : vérifiez que le verset/chant est bien dans la fenêtre **● EN DIRECT** (pas seulement dans **APERÇU**). Vérifiez aussi que vous avez installé les scènes via `🎛 Réglages › OBS & Écran 2 › ✨ Installer les scènes dans OBS` avec OBS fermé.
+- **Je veux retirer le cadre de Bible de l’écran** : cliquez sur **`✕ Fermer`** sous les versets (ou décochez *Toujours afficher le cadre Bible* dans `🎛 Réglages › Apparence`).
+- **Le Mode Tablette Wi-Fi ne charge pas sur mon téléphone** : vérifiez que le PC et la tablette sont sur le **même réseau Wi-Fi** et autorisez l’accès au réseau privé si le pare-feu Windows le demande.
+- **Pour les utilisateurs avancés / développeurs (depuis les sources Python)** : lancez `pip install -r requirements.txt`, `python scripts/fetch_vendor.py`, puis `python MCCS_Broadcast_Pro.py` (ou `python serveur.py`).
 
-## 6. Reconnaissance vocale
+---
 
-- **Dans le dock** (onglet *Style & Micro*) : *Activer le modèle vocal* télécharge **une seule fois** `Xenova/whisper-tiny` (≈ 40 Mo) et la bibliothèque `@huggingface/transformers` ; ils sont ensuite en cache (Cache API + service worker) et fonctionnent sans Internet. **Cette première activation nécessite une connexion.**
-- La voix **ne charge que l'Aperçu** (références dictées en mode Parole, titre de chant en mode Louange) ; l'antenne exige `Entrée` ou le bouton *Afficher*.
-- **Si OBS bloque le micro** : lancez `python voice_bridge.py` (après `pip install faster-whisper sounddevice websockets numpy`). Le dock bascule seul sur le pont. Le pont n'accepte que les connexions venant de `http://localhost:8800`.
-- Whisper *tiny* est rapide mais approximatif ; pour plus de précision, utilisez le pont avec `--modele small`.
+## À propos & Contact
 
-## 7. Charte graphique
+Développé par **Betsaleel_lna** — **Ministère Chrétien du Combat Spirituel (Siège de Grenoble)** pour aider les églises à mieux utiliser OBS Studio et à être plus libres dans leur diffusion.
 
-Seules les couleurs officielles sont utilisées dans `overlay.html` et `programme.html` : `#141A5E`, `#0B1D6E → #15329C`, `#2A175E`, `#F5D033` (+ filet `#D4AF37 → #F5D033`), `#FFFFFF`. Les logos FOW / MCCS, les 3 icônes et l'image de fond s'importent dans *Style & Micro* (IndexedDB, hors ligne) ; des pastilles de remplacement aux couleurs de la charte s'affichent tant qu'ils ne sont pas importés.
+Pour toute question, idée d’amélioration, collaboration ou projet de développement logiciel : **Adonnayndalago@gmail.com**

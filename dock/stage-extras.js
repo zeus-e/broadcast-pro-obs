@@ -106,6 +106,7 @@ async function initSession() {
     const d = await r.json();
     SESSION = d;
     if (d.obs) applyObsBridge(d.obs);
+    if (d.role !== 'operator' && $('tplQuickSel')) $('tplQuickSel').style.display = 'none';
     if (d.role === 'tablet') {
       $('brandTitle').textContent = 'ASSISTANT SALLE — TABLETTE';
       $('btnLive').style.display = $('btnClear').style.display = 'none';
@@ -259,6 +260,7 @@ $('stQuick').querySelectorAll('button').forEach(b => b.onclick = () => { $('stMs
   const cs = speakers.find(x => x.id === sp); if (cs) { S.presets.orateur.title = fullName(cs); renderPresets(); }
   if (SESSION.role === 'operator' && PG.orgLines && PG.orgLines[0] === 'VOTRE ÉGLISE' && !MCCS.ls.get('mccs.onboarded', false)) openOnboarding();
   if (SESSION.role === 'operator' && obsCfg.auto) ObsWS.connect();
+  if (SESSION.role === 'operator' && typeof runObsScan === 'function') setTimeout(() => runObsScan({ silentStartup: true }), 900);
   if (location.port && location.port !== '8800') toast('Port ' + location.port + ' actif — vérifiez vos URL de sources dans OBS.', false);
   refreshMics(); showTab(activeTab); refreshInfo(); setTimeout(fitFrames, 60); setTimeout(fitFrames, 400);
 })();
