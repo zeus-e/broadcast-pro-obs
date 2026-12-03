@@ -1,5 +1,7 @@
 # MCCS Broadcast Pro — OBS Studio Worship & Broadcast Controller
 
+[![Get it from Microsoft](https://get.microsoft.com/images/en-us%20dark.svg)](https://apps.microsoft.com/detail/9NQ8CP3QTGK4)
+
 **MCCS Broadcast Pro** is a free, local-first, Open-Source (MIT) broadcast control suite designed for OBS Studio, churches, and live community events.
 
 ## Features
@@ -11,8 +13,8 @@
 - **OBS WebSocket & LAN Tablet Mode:** Direct scene switching and status monitoring (`ws://127.0.0.1:4455`), plus proposal/control mode for room assistants over local Wi-Fi.
 
 ## Downloads & Distribution
+- **Microsoft Store (Recommended — Officially Signed):** Install directly on Windows 10/11 from the [Microsoft Store](https://apps.microsoft.com/detail/9NQ8CP3QTGK4) (no SmartScreen warning, automatic updates). Packaging manifests and build script are included in [`msix/`](msix/README_STORE.md) (`scripts/build_msix.py`).
 - **Windows Installers & Portable Archives:** Published on the [GitHub Releases](https://github.com/zeus-e/broadcast-pro-obs/releases) page (`Setup_Broadcast_Pro.exe` and `MCCS_Broadcast_Pro_Client.zip`).
-- **Microsoft Store (MSIX):** Packaging manifests and build script are included in [`msix/`](msix/README_STORE.md) (`scripts/build_msix.py`).
 - Builds are produced transparently from this public repository using [GitHub Actions](https://github.com/zeus-e/broadcast-pro-obs/actions).
 - Please review our [Privacy Policy](PRIVACY.md) and [MIT License](LICENSE).
 
