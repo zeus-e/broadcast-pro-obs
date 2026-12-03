@@ -72,13 +72,23 @@ async function loadModel() {
   return V.transcriber;
 }
 
+let activeAudioWorker = null;
+function cancelAudioTranscription() {
+  if (activeAudioWorker) {
+    try { activeAudioWorker.terminate(); } catch (e) {}
+    activeAudioWorker = null;
+  }
+}
+
 async function transcribeAudioArrayBuffer(arrayBuf, opts) {
   const o = opts || {};
   const onStatus = o.onStatus || (() => {});
   const onProg = o.onProgress || (() => {});
+  const onPartial = o.onPartial || (() => {});
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) throw new Error('Décodage WebAudio indisponible dans ce navigateur.');
   onStatus('Décodage de la piste audio…');
+  onProg(8);
   const tmpCtx = new AC();
   let decoded;
   try {
@@ -93,58 +103,43 @@ async function transcribeAudioArrayBuffer(arrayBuf, opts) {
   src.connect(off.destination);
   src.start(0);
   const rendered = await off.startRendering();
-  const pcm = rendered.getChannelData(0);
+  const pcmCopy = new Float32Array(rendered.getChannelData(0));
 
-  onStatus('Chargement du modèle Whisper…');
-  const pipe = await ensureWhisperModel(o.model || 'Xenova/whisper-tiny', pct => onProg(Math.round(pct * 0.25)));
-
-  // Découpe aux points les plus silencieux autour de chaque tranche de 22s
-  const SR = 16000, chunkTarget = 22 * SR, win = Math.floor(0.2 * SR);
-  const cuts = [0];
-  while (cuts[cuts.length - 1] + chunkTarget + 2 * SR < pcm.length) {
-    const center = cuts[cuts.length - 1] + chunkTarget;
-    const lo = Math.max(cuts[cuts.length - 1] + 10 * SR, center - 2 * SR);
-    const hi = Math.min(pcm.length - 2 * SR, center + 2 * SR);
-    let bestPos = center, bestEnergy = Infinity;
-    for (let pos = lo; pos < hi; pos += Math.floor(win / 2)) {
-      let e = 0;
-      for (let k = 0; k < win && pos + k < pcm.length; k++) e += pcm[pos + k] * pcm[pos + k];
-      if (e < bestEnergy) { bestEnergy = e; bestPos = pos; }
-    }
-    cuts.push(bestPos);
-  }
-  cuts.push(pcm.length);
-
-  const langMap = { fr: 'french', en: 'english', pt: 'portuguese', ln: undefined };
-  const langName = o.lang ? (langMap[o.lang] || o.lang) : undefined;
-  const rawLines = [];
-  const nChunks = cuts.length - 1;
-
-  for (let i = 0; i < nChunks; i++) {
-    onStatus('Transcription IA (' + (i + 1) + '/' + nChunks + ')…');
-    const slice = pcm.subarray(cuts[i], cuts[i + 1]);
-    let res;
-    try {
-      res = await pipe(slice, Object.assign({ task: 'transcribe', return_timestamps: true, chunk_length_s: 25 }, langName ? { language: langName } : {}));
-    } catch (e) {
-      res = await pipe(slice, Object.assign({ task: 'transcribe' }, langName ? { language: langName } : {}));
-    }
-    const pieces = (res && Array.isArray(res.chunks) && res.chunks.length)
-      ? res.chunks.map(c => c.text)
-      : String((res && res.text) || '').split(/(?<=[.!?\n])\s+|,\s+(?=[A-ZÀ-Ü])/);
-    pieces.forEach(p => {
-      const clean = String(p || '').replace(/\s+/g, ' ').trim();
-      if (!clean || clean.length < 2 || HALLU.test(clean)) return;
-      if (rawLines.length && rawLines[rawLines.length - 1].toLowerCase() === clean.toLowerCase()) return;
-      rawLines.push(clean);
-    });
-    onProg(25 + Math.round(((i + 1) / nChunks) * 75));
-  }
-
-  if (!rawLines.length) return '';
-  const stanzas = [];
-  for (let i = 0; i < rawLines.length; i += 4) stanzas.push(rawLines.slice(i, i + 4).join('\n'));
-  return stanzas.join('\n\n');
+  cancelAudioTranscription();
+  return new Promise((resolve, reject) => {
+    const w = new Worker('dock/whisper-worker.js', { type: 'module' });
+    activeAudioWorker = w;
+    let settled = false;
+    w.onmessage = ev => {
+      const m = ev.data || {};
+      if (m.type === 'status') {
+        if (m.text) onStatus(m.text);
+        if (m.pct != null) onProg(m.pct);
+      } else if (m.type === 'partial') {
+        if (m.pct != null) onProg(m.pct);
+        if (m.lyrics) onPartial(m.lyrics);
+      } else if (m.type === 'done') {
+        settled = true;
+        if (activeAudioWorker === w) activeAudioWorker = null;
+        try { w.terminate(); } catch (e) {}
+        onProg(100);
+        resolve(m.lyrics || '');
+      } else if (m.type === 'error') {
+        settled = true;
+        if (activeAudioWorker === w) activeAudioWorker = null;
+        try { w.terminate(); } catch (e) {}
+        reject(new Error(m.error || 'Erreur de transcription Whisper.'));
+      }
+    };
+    w.onerror = err => {
+      if (settled) return;
+      settled = true;
+      if (activeAudioWorker === w) activeAudioWorker = null;
+      try { w.terminate(); } catch (e) {}
+      reject(new Error((err && err.message) || 'Erreur Worker Whisper.'));
+    };
+    w.postMessage({ type: 'transcribe', pcm: pcmCopy, lang: o.lang || '', model: o.model || 'Xenova/whisper-tiny' }, [pcmCopy.buffer]);
+  });
 }
 $('btnModel').onclick = loadModel;
 if (MCCS.ls.get('mccs.modelCached', false)) setModelBadge('en cache — chargé à l\'écoute');
