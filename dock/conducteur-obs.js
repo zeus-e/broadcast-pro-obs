@@ -36,14 +36,14 @@ function renderCd() {
     return;
   }
   CD.items.forEach((it, i) => {
-    const d = document.createElement('div'); d.className = 'it' + (i === CD.idx ? ' sel' : '');
+    const d = document.createElement('div'); d.className = 'it' + (i === CD.idx ? ' sel' : ''); d.tabIndex = 0; d.setAttribute('role', 'button');
     const ico = CD_ICONS[it.type] || '•';
     d.innerHTML = '<span class="n">' + (i + 1) + '</span><span class="t"></span>' +
       '<span style="display:flex;gap:3px;flex:none">' +
-      '<button class="sm" data-a="ed" title="Modifier l\'intitulé">✎</button>' +
-      '<button class="sm" data-a="up" title="Monter">↑</button>' +
-      '<button class="sm" data-a="dn" title="Descendre">↓</button>' +
-      '<button class="sm stop" data-a="rm" title="Retirer">✕</button></span>';
+      '<button class="sm" data-a="ed" title="Modifier l\'intitulé" aria-label="Modifier l\'intitulé">✎</button>' +
+      '<button class="sm" data-a="up" title="Monter" aria-label="Monter l\'élément">↑</button>' +
+      '<button class="sm" data-a="dn" title="Descendre" aria-label="Descendre l\'élément">↓</button>' +
+      '<button class="sm stop" data-a="rm" title="Retirer" aria-label="Retirer du conducteur">✕</button></span>';
     d.querySelector('.t').textContent = ico + ' ' + (it.label || 'Élément');
     d.onclick = async ev => {
       const b = ev.target.closest('button');

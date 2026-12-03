@@ -84,10 +84,32 @@ function applyStudioMode() {
     btn.style.display = isOp ? '' : 'none';
     btn.textContent = on ? '🎛 Mode Studio ON' : '⚡ Direct (sans Aperçu)';
     btn.className = 'badge ' + (on ? 'ok' : 'err');
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
   if (chk) chk.checked = S.studioMode !== false;
   setTimeout(fitFrames, 40);
 }
+function applySimpleMode() {
+  const simple = !!S.simpleMode;
+  document.body.classList.toggle('simple-ui', simple);
+  const btn = $('btnSimpleMode'), chk = $('chkSimpleMode');
+  if (btn) {
+    btn.textContent = simple ? '🟢 Mode Débutant' : '⚙ Interface Pro';
+    btn.className = 'badge ' + (simple ? 'ok' : '');
+    btn.setAttribute('aria-pressed', simple ? 'true' : 'false');
+  }
+  if (chk) chk.checked = simple;
+  if (simple) {
+    const activeSt = document.querySelector('#subtabs button.on.pro-only');
+    if (activeSt) { const st0 = document.querySelector('#subtabs button[data-st="0"]'); if (st0) st0.click(); }
+  }
+  setTimeout(fitFrames, 40);
+}
+if ($('btnSimpleMode')) $('btnSimpleMode').onclick = () => {
+  S.simpleMode = !S.simpleMode;
+  saveS(); applySimpleMode();
+  toast(S.simpleMode ? 'Mode Débutant activé (interface simplifiée, réglages préservés).' : 'Interface Pro complète réactivée.');
+};
 $('btnStudioMode').onclick = () => {
   if (SESSION.role !== 'operator') return;
   S.studioMode = (S.studioMode === false);
@@ -148,7 +170,7 @@ MCCS.on(m => {
   if (m.t === 'style') { ST = MCCS.getStyle(); initStyleUI(); initThemeUI(); if (typeof drawLayerStage === 'function') drawLayerStage(); }
   if (m.t === 'layers') { if (Array.isArray(m.payload)) MCCS.ls.set('mccs.layers', m.payload); loadLayers(); }
   if (m.t === 'corner') { if ('payload' in m) MCCS.ls.set('mccs.corner', m.payload); $('chkCorner').checked = !!m.payload; if (typeof syncCornerWarn === 'function') syncCornerWarn(); }
-  if (m.t === 'settings') { S = MCCS.getSettings(); renderPresets(); applyStudioMode(); }
+  if (m.t === 'settings') { S = MCCS.getSettings(); renderPresets(); applyStudioMode(); applySimpleMode(); }
   if (m.t === 'obs_status' && m.data) applyObsBridge(m.data);
   if (m.t === 'proposal' && m.proposal && SESSION.role === 'operator') addProposal(m.proposal);
   if (m.t === 'recentVerses') loadRecentVerses();
@@ -174,7 +196,11 @@ $('btnBig').onclick = () => { $('monitors').classList.toggle('big'); fitFrames()
    ===================================================================== */
 function showTab(i) {
   activeTab = i; MCCS.ls.set('mccs.tab', i);
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', +b.dataset.tab === i));
+  document.querySelectorAll('#tabs button').forEach(b => {
+    const on = +b.dataset.tab === i;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
   document.querySelectorAll('.pane').forEach((p, k) => p.classList.toggle('on', k === i));
   if (i === 3) setTimeout(fitFrames, 30);
   updateHint();
@@ -186,7 +212,8 @@ $('btnPrev').onclick = () => navigate(-1);
 $('btnNext').onclick = () => navigate(1);
 $('btnLive').onclick = goLive;
 $('btnClear').onclick = clearLive;
-document.addEventListener('click', e => { const b = e.target.closest('button'); if (b) b.blur(); });
+// Laisse le focus intact au clavier (e.detail === 0), retire le focus uniquement après un clic souris
+document.addEventListener('click', e => { if (e.detail > 0) { const b = e.target.closest('button'); if (b) b.blur(); } });
 document.addEventListener('change', e => { if (e.target.tagName === 'SELECT') e.target.blur(); });   // libère les raccourcis clavier
 
 document.addEventListener('keydown', e => {
@@ -197,6 +224,9 @@ document.addEventListener('keydown', e => {
     else if ($('cfModal').classList.contains('on')) $('cfCancel').click();
     else clearLive();
     e.preventDefault(); return;
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && t.classList && t.classList.contains('it') && !typing) {
+    e.preventDefault(); t.click(); return;
   }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { goLive(); e.preventDefault(); return; }
   if (typing) return;

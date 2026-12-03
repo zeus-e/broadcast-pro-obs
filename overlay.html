@@ -121,6 +121,7 @@
   #ticker .track{display:inline-block;white-space:nowrap;font-size:34px;font-weight:900;letter-spacing:.03em;padding-left:1920px;
     animation:tickScroll var(--tick-dur,28s) linear infinite}
   @keyframes tickScroll{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+  @media (prefers-reduced-motion: reduce){.blk,#grad,#verseBg,#media,#corner,#ticker{transition:none !important}}
 </style>
 </head>
 <body>

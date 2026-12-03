@@ -252,7 +252,7 @@ $('stQuick').querySelectorAll('button').forEach(b => b.onclick = () => { $('stMs
   liveMedia = MCCS.ls.get('mccs.media', null);
   syncAutoPresets(); S.presets.orateur.pill = S.speakerRole;
   const sp = MCCS.ls.get('mccs.speaker', null);
-  initStyleUI(); applyStudioMode(); initThemeUI(); initPG(); renderPresets(); loadConducteur(); loadLayers();
+  initStyleUI(); applyStudioMode(); applySimpleMode(); initThemeUI(); initPG(); renderPresets(); loadConducteur(); loadLayers();
   loadRecentVerses(); loadCountdownUI(); loadTickerUI(); loadSermonUI(); loadStageControls(); renderSites(); updateBadgePrev();
   $('spRole').value = S.speakerRole; $('donation').value = S.donation; $('donationUrl').value = S.donationUrl || ''; $('chkDonationQr').checked = !!S.donationQr; $('syncTheme').checked = !!S.syncTheme;
   await loadLicence(); await loadOutputStatus(); await initBibles(); await loadSongs(); await loadSpeakers(); await loadVisuels(); await loadMediaList(); await renderLogoSlots();

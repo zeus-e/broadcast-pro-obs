@@ -162,4 +162,8 @@ kbd{background:var(--bg3);border:1px solid var(--line);border-bottom-width:2px;b
 body.no-studio #monPrev{display:none}
 body.no-studio #monitors{grid-template-columns:1fr !important}
 body.no-studio #btnLive,body.no-studio #btnBig{display:none}
-#btnStudioMode,#btnOutQuick{padding:2px 8px;font-size:11px;border-radius:999px;font-weight:700}
+#btnStudioMode,#btnOutQuick,#btnSimpleMode{padding:2px 8px;font-size:11px;border-radius:999px;font-weight:700}
+body.simple-ui .pro-only{display:none !important}
+:focus-visible{outline:2px solid var(--or) !important;outline-offset:2px}
+.list .it[tabindex="0"]:focus-visible{background:#243a8a}
+@media (prefers-reduced-motion: reduce){*,*::before,*::after{transition:none !important;animation:none !important}}

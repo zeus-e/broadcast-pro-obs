@@ -58,7 +58,7 @@ function renderSongs() {
   const list = Sg.songs.filter(s => !q || (s.key || norm(s.title + ' ' + s.text)).includes(q));
   if (!list.length) box.innerHTML = '<div class="it mut">' + (Sg.songs.length ? 'Aucun résultat' : 'Aucun chant : importez des fichiers .txt (strophes séparées par une ligne vide).') + '</div>';
   list.forEach(s => {
-    const d = document.createElement('div'); d.className = 'it' + (Sg.cur && Sg.cur.id === s.id ? ' sel' : ''); d.textContent = s.title;
+    const d = document.createElement('div'); d.className = 'it' + (Sg.cur && Sg.cur.id === s.id ? ' sel' : ''); d.textContent = s.title; d.tabIndex = 0; d.setAttribute('role', 'button');
     d.onclick = () => selectSong(s.id); box.appendChild(d);
   });
 }
@@ -86,7 +86,7 @@ function renderUnits() {
   $('songTitle').textContent = Sg.cur ? Sg.cur.title : 'Aucun chant sélectionné';
   let last = -1;
   Sg.units.forEach((u, i) => {
-    const d = document.createElement('div'); d.className = 'it' + (i === Sg.idx ? ' sel' : ''); d.dataset.i = i;
+    const d = document.createElement('div'); d.className = 'it' + (i === Sg.idx ? ' sel' : ''); d.dataset.i = i; d.tabIndex = 0; d.setAttribute('role', 'button');
     d.innerHTML = '<span class="n">' + (u.si !== last ? 'S' + (u.si + 1) : '') + '</span><span class="t"></span>';
     d.lastChild.textContent = u.lines.join(' / '); last = u.si;
     d.onclick = () => { Sg.idx = i; markUnits(); pushUnit(); };

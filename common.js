@@ -51,7 +51,7 @@
 
   const DEFAULT_SETTINGS = {
     bibleV1: 'LSG1910', bibleV2: 'KJV1769', dual: false,
-    studioMode: true,
+    studioMode: true, simpleMode: false,
     speakerRole: 'ORATEUR DU JOUR',
     donation: 'Virement / IBAN • Sur place',
     syncTheme: true,

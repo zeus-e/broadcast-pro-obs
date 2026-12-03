@@ -235,7 +235,7 @@ async function renderChapter() {
   const isOp = SESSION.role === 'operator';
   box.innerHTML = '';
   nums.forEach(n => {
-    const d = document.createElement('div'); d.className = 'it' + (n >= P.a && n <= P.b ? ' sel' : ''); d.dataset.v = n;
+    const d = document.createElement('div'); d.className = 'it' + (n >= P.a && n <= P.b ? ' sel' : ''); d.dataset.v = n; d.tabIndex = 0; d.setAttribute('role', 'button');
     const meta = document.createElement('div'); meta.className = 'vmeta';
     const vnum = document.createElement('span'); vnum.className = 'vnum'; vnum.textContent = P.ch + ':' + n;
     meta.appendChild(vnum);

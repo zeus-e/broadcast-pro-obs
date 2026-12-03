@@ -25,6 +25,14 @@ function initStyleUI() {
     saveS(); applyStudioMode();
     toast(S.studioMode ? 'Mode Studio activé (écran Aperçu visible).' : 'Mode Studio désactivé (diffusion directe).');
   };
+  if ($('chkSimpleMode')) {
+    $('chkSimpleMode').checked = !!S.simpleMode;
+    $('chkSimpleMode').onchange = () => {
+      S.simpleMode = $('chkSimpleMode').checked;
+      saveS(); applySimpleMode();
+      toast(S.simpleMode ? 'Mode Débutant activé (interface épurée, réglages conservés).' : 'Interface Pro complète activée.');
+    };
+  }
   const vL = ST.verseLeft != null ? ST.verseLeft : 80, vR = ST.verseRight != null ? ST.verseRight : 80, vY = ST.verseY != null ? ST.verseY : 64;
   const vTop = Number(ST.verseTopPx || 0), vMaxH = Number(ST.verseMaxH || 560), vRefPad = Number(ST.verseRefPad || 0);
   $('vLeft').value = vL; $('vLeftV').textContent = vL;
@@ -113,7 +121,7 @@ $('fileLogo').onchange = async e => {
 /* ---------- Sous-onglets Style & Église + Onboarding client ---------- */
 $('subtabs').querySelectorAll('button').forEach(b => b.onclick = () => {
   const id = +b.dataset.st;
-  $('subtabs').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  $('subtabs').querySelectorAll('button').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
   document.querySelectorAll('.subpane').forEach((p, k) => p.classList.toggle('on', k === id));
 });
 function openOnboarding() {

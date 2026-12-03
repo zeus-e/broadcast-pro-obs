@@ -51,7 +51,21 @@ def main():
     lyr = yl.extract_lyrics_from_description(desc)
     assert "Tu es fidèle Seigneur" in lyr and "https://" not in lyr and "Instagram" not in lyr, repr(lyr)
 
-    print("OK   tests youtube_lyrics (URL/anti-SSRF, titres, json3/vtt, description)")
+    # 6. Cache pruning keeps newest max_files and cleans older files
+    import tempfile, os, time
+    with tempfile.TemporaryDirectory() as td:
+        tp = Path(td)
+        for i in range(4):
+            af = tp / f"vid{i:07d}1234.audio.m4a"
+            mf = tp / f"vid{i:07d}1234.meta.json"
+            af.write_bytes(b"x")
+            mf.write_text("{}", encoding="utf-8")
+            t = time.time() - (4 - i) * 100
+            os.utime(af, (t, t))
+        removed = yl.prune_cache(tp, max_files=2, max_age_days=7)
+        assert removed == 2 and len(list(tp.glob("*.audio.*"))) == 2
+
+    print("OK   tests youtube_lyrics (URL/anti-SSRF, titres, json3/vtt, description, cache prune)")
 
 
 if __name__ == "__main__":

@@ -16,6 +16,7 @@ from __future__ import annotations
 import html
 import json
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -242,6 +243,27 @@ def _extract_native_watch(vid: str) -> dict:
     }
 
 
+def prune_cache(cache_dir: Path, max_files: int = 10, max_age_days: int = 7) -> int:
+    """Supprime les pistes audio en cache trop anciennes ou excédentaires pour éviter d'encombrer le disque."""
+    if not cache_dir.is_dir():
+        return 0
+    now = time.time()
+    cutoff = now - max_age_days * 86400
+    audios = sorted(cache_dir.glob("*.audio.*"), key=lambda p: p.stat().st_mtime, reverse=True)
+    removed = 0
+    for idx, p in enumerate(audios):
+        try:
+            stale = p.stat().st_mtime < cutoff
+            if idx >= max_files or stale:
+                vid = p.name.split(".audio.", 1)[0]
+                p.unlink(missing_ok=True)
+                (cache_dir / f"{vid}.meta.json").unlink(missing_ok=True)
+                removed += 1
+        except Exception:
+            pass
+    return removed
+
+
 def capabilities() -> dict:
     return {"ytdlp": yt_dlp is not None, "nativeFallback": True}
 
@@ -259,6 +281,7 @@ def fetch_youtube_lyrics(raw_url: str, cache_dir: Path, mode: str = "auto", pref
         return {"ok": False, "error": "Lien YouTube invalide (collez une URL youtube.com ou youtu.be)."}
 
     cache_dir.mkdir(parents=True, exist_ok=True)
+    prune_cache(cache_dir)
     cached_meta = cache_dir / f"{vid}.meta.json"
     info = None
     title = ""

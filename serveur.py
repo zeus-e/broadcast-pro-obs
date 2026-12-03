@@ -678,6 +678,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if parsed.path == "/api/licence":
             return self.send_json({"app": "MCCS_BROADCAST_PRO", **licence.status()})
         if parsed.path == "/api/obs-scan":
+            if not self._is_local_client():
+                return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
             return self.send_json(obs_scan())
         if parsed.path == "/api/obs-status":
             return self.send_json(OBS_BRIDGE.public_status())

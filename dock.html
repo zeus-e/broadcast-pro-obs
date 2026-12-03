@@ -12,14 +12,14 @@
 <link rel="stylesheet" href="dock/dock.css">
 </head>
 <body>
-<div id="topbar"><b id="brandTitle">BROADCAST PRO — RÉGIE CULTE</b><div id="obsBar"><button id="btnStudioMode" class="badge ok" title="Activer ou désactiver l'écran Aperçu (Mode Studio)">🎛 Mode Studio ON</button><button id="btnOutQuick" class="badge" title="Ouvrir ou fermer la sortie Écran 2 / Vidéoprojecteur / ATEM">📽 Écran 2</button><span id="obsScBadge" class="badge">OBS : —</span><span id="obsStrBadge" class="badge">LIVE OFF</span><span id="obsRecBadge" class="badge">REC OFF</span></div><span id="licPill" class="badge">vérification…</span></div>
+<div id="topbar"><b id="brandTitle">BROADCAST PRO — RÉGIE CULTE</b><div id="obsBar"><button id="btnSimpleMode" class="badge" aria-pressed="false" title="Basculer entre l'interface simplifiée pour débutants et l'interface Pro complète">⚙ Interface Pro</button><button id="btnStudioMode" class="badge ok" aria-pressed="true" title="Activer ou désactiver l'écran Aperçu (Mode Studio)">🎛 Mode Studio ON</button><button id="btnOutQuick" class="badge" title="Ouvrir ou fermer la sortie Écran 2 / Vidéoprojecteur / ATEM">📽 Écran 2</button><span id="obsScBadge" class="badge">OBS : —</span><span id="obsStrBadge" class="badge">LIVE OFF</span><span id="obsRecBadge" class="badge">REC OFF</span></div><span id="licPill" class="badge">vérification…</span></div>
 <div id="shell">
 <aside id="rail">
 <!-- ===== Double zone : Aperçu privé / En direct ===== -->
 <section id="monitors">
-  <div class="mon" id="monPrev"><div class="mon-h"><b>APERÇU</b><span id="prevInfo" class="mut"></span></div>
+  <div class="mon" id="monPrev"><div class="mon-h"><b>APERÇU</b><span id="prevInfo" class="mut" aria-live="polite"></span></div>
     <div class="frame"><iframe id="frPrev" src="overlay.html?target=preview&bg=1" title="Aperçu"></iframe></div></div>
-  <div class="mon live" id="monLive"><div class="mon-h"><b>● EN DIRECT</b><span id="liveInfo" class="mut"></span></div>
+  <div class="mon live" id="monLive"><div class="mon-h"><b>● EN DIRECT</b><span id="liveInfo" class="mut" aria-live="polite"></span></div>
     <div class="frame"><iframe id="frLive" src="overlay.html?target=live&bg=1" title="En direct"></iframe></div></div>
 </section>
 <div id="actions">
@@ -28,15 +28,15 @@
   <button id="btnLive" class="go" title="Entrée">AFFICHER ⏎</button>
   <button id="btnClear" class="stop" title="Échap">EFFACER ⎋</button>
   <button id="btnPropose" class="pri" style="display:none">📤 Proposer à la régie</button>
-  <button id="btnBig" class="fix" title="Moniteurs empilés / côte à côte">⇕</button>
+  <button id="btnBig" class="fix" title="Moniteurs empilés / côte à côte" aria-label="Basculer la disposition des moniteurs">⇕</button>
 </div>
-<div id="nextHint"></div>
+<div id="nextHint" aria-live="polite"></div>
 <div id="obsScenes"></div>
 </aside>
 <main id="work">
 <div id="proposals"></div>
-<nav id="tabs">
-  <button data-tab="0">📖 Parole</button><button data-tab="1">🎵 Louange</button><button data-tab="2">🎤 Orateur</button><button data-tab="6">📋 Conducteur</button><button data-tab="5">🎬 Médias</button><button data-tab="3">📅 Programme</button><button data-tab="4">🎛 Réglages</button>
+<nav id="tabs" role="tablist" aria-label="Onglets de la régie">
+  <button data-tab="0" role="tab" aria-selected="true">📖 Parole</button><button data-tab="1" role="tab" aria-selected="false">🎵 Louange</button><button data-tab="2" role="tab" aria-selected="false">🎤 Orateur</button><button data-tab="6" role="tab" aria-selected="false">📋 Conducteur</button><button data-tab="5" role="tab" aria-selected="false">🎬 Médias</button><button data-tab="3" role="tab" aria-selected="false">📅 Programme</button><button data-tab="4" role="tab" aria-selected="false">🎛 Réglages</button>
 </nav>
 
 <!-- ===================== 1. PAROLE (BIBLE) ===================== -->
@@ -47,7 +47,7 @@
   </div>
   <div class="row" id="rowV2"><label class="col">Bible secondaire (V2)<select id="selV2"></select></label></div>
   <div class="row"><input id="refInput" type="search" placeholder="Référence (Jean 3:16 · Masese 26:25 · Romains 8:28-30) ou mots-clés" autocomplete="off"></div>
-  <div class="mut" id="refMsg">Entrée : aperçu · 2ᵉ Entrée : antenne · Ou naviguez par Livres / Chapitres / Versets ci-dessous.</div>
+  <div class="mut" id="refMsg" aria-live="polite">Entrée : aperçu · 2ᵉ Entrée : antenne · Ou naviguez par Livres / Chapitres / Versets ci-dessous.</div>
   <div class="list" id="results" style="display:none"></div>
 
   <div id="bibNav">
@@ -88,12 +88,12 @@
       <button class="btab" data-bv="verses" id="bibTabVerses" disabled>Versets</button>
       <button class="btab" data-bv="text" id="bibTabText" disabled>Texte</button>
       <span style="flex:1"></span>
-      <button class="sm fix" id="btnVPrev" title="Verset précédent">▲</button>
-      <button class="sm fix" id="btnVNext" title="Verset suivant">▼</button>
-      <button class="sm stop fix" id="btnBibClose" title="Fermer le verset et son cadre à l'antenne">✕ Fermer</button>
+      <button class="sm fix" id="btnVPrev" title="Verset précédent" aria-label="Verset précédent">▲</button>
+      <button class="sm fix" id="btnVNext" title="Verset suivant" aria-label="Verset suivant">▼</button>
+      <button class="sm stop fix" id="btnBibClose" title="Fermer le verset et son cadre à l'antenne" aria-label="Fermer le verset et son cadre">✕ Fermer</button>
     </div>
   </div>
-  <div class="row" id="bibQuickPos" style="flex-wrap:wrap;margin:4px 0">
+  <div class="row pro-only" id="bibQuickPos" style="flex-wrap:wrap;margin:4px 0">
     <span class="mut fix">Cadre Bible :</span>
     <select id="selVerseBgQuick" style="max-width:190px"></select>
     <button class="sm pri fix" id="btnImportVerseBgQuick" title="Importer un cadre/fond PNG pour la Bible (auto-cadré)">＋ Cadre (.png)</button>
@@ -120,7 +120,7 @@
     <button class="sm" id="btnImportSongs">Importer (.txt)</button>
     <button class="sm pri" id="btnSongToCd" title="Ajouter toutes les strophes au conducteur">＋ Conducteur</button>
     <button class="sm fix" id="btnDelSong">Supprimer</button>
-    <button class="sm fix" id="btnDelAllSongs">Tout vider</button>
+    <button class="sm fix pro-only" id="btnDelAllSongs">Tout vider</button>
   </div>
   <div class="card" id="songYtBox" style="display:none">
     <h5>▶ Transcrire un chant depuis YouTube ou un fichier audio</h5>
@@ -137,7 +137,7 @@
     </div>
     <input type="file" id="fileYtAudio" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.webm,.ogg" hidden>
     <progress id="ytProg" max="100" value="0" style="width:100%;display:none;margin-top:4px"></progress>
-    <div class="mut" id="ytStatus">Collez un lien YouTube : récupère instantanément les sous-titres/paroles, ou transcrit l'audio localement par IA sans clé API.</div>
+    <div class="mut" id="ytStatus" aria-live="polite">Collez un lien YouTube : récupère instantanément les sous-titres/paroles, ou transcrit l'audio localement par IA sans clé API.</div>
   </div>
   <div class="card" id="songEditBox" style="display:none">
     <h5 id="songEditTitleH">Nouveau chant</h5>
@@ -148,11 +148,11 @@
   <input type="file" id="fileSongs" accept=".txt,text/plain" multiple hidden>
   <div class="row"><input id="songSearch" type="search" placeholder="Rechercher un chant (titre ou paroles)" autocomplete="off"></div>
   <div class="list" id="songList" style="max-height:170px"></div>
-  <h4>Affichage &amp; défilement</h4>
-  <div class="row"><label class="col">Affichage à l'écran<select id="songMode"><option value="1">1 ligne</option><option value="2">2 lignes</option><option value="0">Strophe entière</option></select></label>
+  <h4 class="pro-only">Affichage &amp; défilement</h4>
+  <div class="row pro-only"><label class="col">Affichage à l'écran<select id="songMode"><option value="1">1 ligne</option><option value="2">2 lignes</option><option value="0">Strophe entière</option></select></label>
     <label class="col">Alignement<select id="songAlign"><option value="center">Centré</option><option value="left">Gauche</option></select></label></div>
-  <div class="row"><label class="col"><div>Taille de police : <span id="songFontV"></span> px</div><input type="range" id="songFont" min="30" max="110" step="2"></label></div>
-  <label><input type="checkbox" id="songGrad"> Dégradé bleu roi sous les paroles</label>
+  <div class="row pro-only"><label class="col"><div>Taille de police : <span id="songFontV"></span> px</div><input type="range" id="songFont" min="30" max="110" step="2"></label></div>
+  <label class="pro-only"><input type="checkbox" id="songGrad"> Dégradé bleu roi sous les paroles</label>
   <h4 id="songTitle">Aucun chant sélectionné</h4>
   <div class="list" id="unitList" style="max-height:240px"></div>
 </section>
@@ -188,8 +188,8 @@
     <div class="vis-grid" id="visGrid"></div>
   </div>
 
-  <h4>🎨 Studio Badges &amp; Filigrane PNG (1920×1080)</h4>
-  <div class="card">
+  <h4 class="pro-only">🎨 Studio Badges &amp; Filigrane PNG (1920×1080)</h4>
+  <div class="card pro-only">
     <div class="row">
       <label class="col">Style<select id="bdStyle">
         <option value="noir_rouge">Ruban Noir &amp; Accent</option>
@@ -231,14 +231,14 @@
   <h4>📝 Plan de prédication (Points du message)</h4>
   <div class="card">
     <input id="sermonTitle" placeholder="Thème / Titre du message du jour">
-    <div class="row" style="margin-top:4px"><input id="sermonPtTxt" placeholder="Point clé (ex. 1. La foi qui déplace les montagnes)"><input id="sermonPtRef" placeholder="Verset (optionnel)" style="max-width:130px"><button class="pri fix" id="btnSermonAdd">＋</button></div>
+    <div class="row" style="margin-top:4px"><input id="sermonPtTxt" placeholder="Point clé (ex. 1. La foi qui déplace les montagnes)"><input id="sermonPtRef" placeholder="Verset (optionnel)" style="max-width:130px"><button class="pri fix" id="btnSermonAdd" aria-label="Ajouter ce point au plan">＋</button></div>
     <div class="list" id="sermonList" style="max-height:140px;margin-top:4px"></div>
   </div>
 
   <h4>📺 Retour Scène / Prédicateur (retour.html)</h4>
   <div class="card">
     <div class="row"><button class="go sm" id="btnStStart">▶ Chrono</button><button class="sm" id="btnStPause">⏸ Pause</button><button class="sm" id="btnStReset">↺ 00:00</button><span id="stTimerBadge" class="fix badge">00:00</span></div>
-    <div class="row" style="margin-top:4px"><input id="stMsgTxt" placeholder="Message privé à l'estrade (ex. 5 min restantes)"><button class="pri fix" id="btnStSend">Envoyer</button><button class="stop fix" id="btnStClear">✕</button></div>
+    <div class="row" style="margin-top:4px"><input id="stMsgTxt" placeholder="Message privé à l'estrade (ex. 5 min restantes)"><button class="pri fix" id="btnStSend">Envoyer</button><button class="stop fix" id="btnStClear" aria-label="Effacer le message retour scène">✕</button></div>
     <div class="pills" id="stQuick"><button data-m="5 MIN RESTANTES">5 min</button><button data-m="1 MIN RESTANTE">1 min</button><button data-m="MICRO OK">Micro OK</button><button data-m="PASSAGE DIRECT">En direct</button></div>
   </div>
 </section>
@@ -260,12 +260,12 @@
 
 <!-- ===================== 5. STYLE, ÉGLISE & PARAMÈTRES ===================== -->
 <section class="pane" id="pane4">
-  <div class="subtabs" id="subtabs">
-    <button data-st="0" class="on">🎨 Apparence</button>
-    <button data-st="1">🏛 Thème &amp; Logos</button>
-    <button data-st="2">🎙 Micro IA</button>
-    <button data-st="3">⚙ OBS &amp; Profil</button>
-    <button data-st="4">📄 Licence MIT</button>
+  <div class="subtabs" id="subtabs" role="tablist" aria-label="Sous-onglets des réglages">
+    <button data-st="0" class="on" role="tab" aria-selected="true">🎨 Apparence</button>
+    <button data-st="1" class="pro-only" role="tab" aria-selected="false">🏛 Thème &amp; Logos</button>
+    <button data-st="2" role="tab" aria-selected="false">🎙 Micro IA</button>
+    <button data-st="3" role="tab" aria-selected="false">⚙ OBS &amp; Écran 2</button>
+    <button data-st="4" class="pro-only" role="tab" aria-selected="false">📄 Licence MIT</button>
   </div>
 
   <div class="subpane on" id="st0">
@@ -276,32 +276,33 @@
     <label><input type="checkbox" id="vTags"> Afficher les balises [LSG] / [MNB]</label>
     <label><input type="checkbox" id="vNums"> Numéros de versets (passages de plusieurs versets)</label>
     <label><input type="checkbox" id="vGrad"> Dégradé de protection bas d'écran (versets)</label>
-    <h4>Zone &amp; Cadre Bible (éviter un GIF / contenir dans un cadre)</h4>
-    <div class="row" style="flex-wrap:wrap">
+    <h4 class="pro-only">Zone &amp; Cadre Bible (éviter un GIF / contenir dans un cadre)</h4>
+    <div class="row pro-only" style="flex-wrap:wrap">
       <label class="col" style="min-width:160px">Arrière-plan / Cadre Bible<select id="selVerseBg"></select></label>
       <button class="sm pri fix" id="btnImportVerseBg" style="align-self:flex-end">＋ Cadre (.png)</button>
       <button class="sm fix" id="btnAutoFitBg" style="align-self:flex-end" title="Détecter les bords du cadre et ajuster la Bible dedans">📐 Auto-cadrer</button>
     </div>
-    <label><input type="checkbox" id="vBgAlways"> Toujours afficher le cadre Bible (même sans verset)</label>
-    <div class="row" id="vPosPresets" style="flex-wrap:wrap">
+    <label class="pro-only"><input type="checkbox" id="vBgAlways"> Toujours afficher le cadre Bible (même sans verset)</label>
+    <div class="row pro-only" id="vPosPresets" style="flex-wrap:wrap">
       <button class="sm" data-vp="full">Plein bas</button>
       <button class="sm pri" data-vp="rightOfGif">À droite d'un GIF</button>
       <button class="sm" data-vp="leftOfGif">À gauche d'un GIF</button>
       <button class="sm" data-vp="top">En haut</button>
     </div>
-    <div class="row">
+    <div class="row pro-only">
       <label class="col"><div>Marge gauche : <span id="vLeftV"></span> px</div><input type="range" id="vLeft" min="20" max="1100" step="10"></label>
       <label class="col"><div>Marge droite : <span id="vRightV"></span> px</div><input type="range" id="vRight" min="10" max="1100" step="10"></label>
     </div>
-    <div class="row">
+    <div class="row pro-only">
       <label class="col"><div>Distance haut / bas : <span id="vYV"></span> px</div><input type="range" id="vY" min="10" max="650" step="10"></label>
       <label class="col"><div>Depuis le haut (0=auto) : <span id="vTopPxV"></span> px</div><input type="range" id="vTopPx" min="0" max="950" step="5"></label>
     </div>
-    <div class="row">
+    <div class="row pro-only">
       <label class="col"><div>Hauteur max cadre : <span id="vMaxHV"></span> px</div><input type="range" id="vMaxH" min="90" max="650" step="10"></label>
       <label class="col"><div>Éviter logos titre (droite) : <span id="vRefPadV"></span> px</div><input type="range" id="vRefPad" min="0" max="500" step="10"></label>
     </div>
-    <h4>Mise en scène &amp; Typographie (par Siège)</h4>
+    <h4>Modes d'utilisation &amp; Typographie</h4>
+    <label><input type="checkbox" id="chkSimpleMode"> Mode Débutant (masque les réglages avancés pendant le culte)</label>
     <label><input type="checkbox" id="chkStudioMode"> Mode Studio (afficher l'écran Aperçu avant le direct)</label>
     <div class="row">
       <label class="col">Police<select id="vFontFamily"><option value="condensed">Condensée (Broadcast)</option><option value="modern">Moderne (Sans-serif)</option><option value="classic">Classique (Serif)</option><option value="impact">Impact (Titres forts)</option></select></label>
@@ -369,14 +370,14 @@
         <div style="min-width:0;flex:1"><div class="mut"><b>Tablette Wi-Fi prête (scannez ce QR Code)</b></div><code id="tabletUrlTxt" style="word-break:break-all;font-size:11px"></code><div class="row"><button class="sm pri fix" id="btnCopyTablet">Copier le lien</button></div></div>
       </div>
     </div>
-    <h4>Pilotage des scènes OBS (OBS WebSocket 5)</h4>
-    <div class="card">
+    <h4 class="pro-only">Pilotage des scènes OBS (OBS WebSocket 5)</h4>
+    <div class="card pro-only">
       <div class="row"><input id="obsWsUrl" placeholder="ws://127.0.0.1:4455"><input id="obsWsPass" type="password" placeholder="Mot de passe (si activé)"></div>
       <div class="row"><button id="btnObsWs" class="pri">Connecter à OBS</button><span id="obsWsBadge" class="fix badge">déconnecté</span></div>
       <label><input type="checkbox" id="chkObsAuto"> Connexion automatique au démarrage (Outils › Paramètres serveur WebSocket dans OBS)</label>
     </div>
-    <h4>🏛 Multi-Sièges &amp; Pack Église (export / import complet)</h4>
-    <div class="card">
+    <h4 class="pro-only">🏛 Multi-Sièges &amp; Pack Église (export / import complet)</h4>
+    <div class="card pro-only">
       <div class="row"><select id="siteSel"></select><button class="pri fix sm" id="btnSiteLoad">Charger</button><button class="go fix sm" id="btnSiteSave">💾 Sauver Siège</button><button class="stop fix sm" id="btnSiteDel">✕</button></div>
       <div class="row"><button id="btnProfExport" class="pri">⬇ Exporter Pack Siège (.json)</button><button id="btnProfImport">⬆ Importer Pack Siège (.json)</button></div>
       <div class="row"><button id="btnOpenOb" class="sm">Assistant configuration rapide de l'église…</button></div>
@@ -397,7 +398,7 @@
 
 <!-- ===================== 6. MÉDIATHÈQUE (AFFICHE MCCS) ===================== -->
 <section class="pane" id="pane5">
-  <div class="card">
+  <div class="card pro-only">
     <div class="row" style="margin:0;flex-wrap:wrap">
       <b style="color:var(--or);font-size:12px">📐 Scène libre façon OBS (<span id="layCount">0</span> calque(s))</b>
       <span style="flex:1"></span>
@@ -424,12 +425,12 @@
         <button class="sm pri" id="btnLayFitBible" title="Placer la Bible à l'intérieur de ce calque">🧲 Bible dedans</button>
       </div>
       <div class="row" style="flex-wrap:wrap;margin:2px 0">
-        <button class="sm" data-lpos="tl" title="Haut-gauche">↖</button>
-        <button class="sm" data-lpos="tr" title="Haut-droite">↗</button>
-        <button class="sm" data-lpos="bl" title="Bas-gauche">↙</button>
-        <button class="sm" data-lpos="br" title="Bas-droite">↘</button>
-        <button class="sm" data-lpos="c" title="Centre">•</button>
-        <button class="sm" data-lpos="full" title="Plein écran 100%">⛶ 100%</button>
+        <button class="sm" data-lpos="tl" title="Haut-gauche" aria-label="Placer en haut à gauche">↖</button>
+        <button class="sm" data-lpos="tr" title="Haut-droite" aria-label="Placer en haut à droite">↗</button>
+        <button class="sm" data-lpos="bl" title="Bas-gauche" aria-label="Placer en bas à gauche">↙</button>
+        <button class="sm" data-lpos="br" title="Bas-droite" aria-label="Placer en bas à droite">↘</button>
+        <button class="sm" data-lpos="c" title="Centre" aria-label="Centrer le calque">•</button>
+        <button class="sm" data-lpos="full" title="Plein écran 100%" aria-label="Plein écran 100%">⛶ 100%</button>
       </div>
       <div class="row">
         <label class="col"><div>X : <span id="layXV"></span> %</div><input type="range" id="layX" min="-25" max="95" step="1"></label>
@@ -442,7 +443,7 @@
     </div>
     <div class="list" id="layerList" style="max-height:130px;margin-top:4px"></div>
   </div>
-  <div class="row"><input id="medDir" readonly placeholder="Dossier des médias / affiches"><button class="fix sm pri" id="btnMedPick">📁 Dossier…</button><button class="fix sm" id="btnMedRefresh">↻</button></div>
+  <div class="row"><input id="medDir" readonly placeholder="Dossier des médias / affiches"><button class="fix sm pri" id="btnMedPick">📁 Dossier…</button><button class="fix sm" id="btnMedRefresh" aria-label="Actualiser la liste des médias">↻</button></div>
   <div class="row"><input id="medSearch" type="search" placeholder="Filtrer par nom (intercession, culte, retraite…)" autocomplete="off"><select id="medSub" style="max-width:140px"><option value="">Tous dossiers</option></select></div>
   <div class="pills" id="medKind"><button data-k="" class="on">Tous</button><button data-k="video">Vidéos</button><button data-k="gif">GIF</button><button data-k="image">Images</button></div>
   <div class="row" style="flex-wrap:wrap">
@@ -472,25 +473,25 @@
 </main>
 </div>
 
-<div id="cfModal">
+<div id="cfModal" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
   <div class="box">
     <h4 id="cfTitle" style="margin-top:0">Confirmation</h4>
     <p class="mut" id="cfText"></p>
     <div class="row"><button id="cfOk" class="stop">Confirmer</button><button id="cfCancel">Annuler</button></div>
   </div>
 </div>
-<div id="edModal">
+<div id="edModal" role="dialog" aria-modal="true" aria-labelledby="edTitle">
   <div class="box">
     <h4 id="edTitle" style="margin-top:0">Modifier l'intitulé</h4>
     <input id="edInput" placeholder="Intitulé">
     <div class="row" style="margin-top:8px"><button id="edOk" class="go">Enregistrer</button><button id="edCancel">Annuler</button></div>
   </div>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
-<div id="obModal">
+<div id="obModal" role="dialog" aria-modal="true" aria-labelledby="obTitle">
   <div class="box">
-    <h4 style="margin-top:0">Bienvenue — Configuration rapide de votre église</h4>
+    <h4 id="obTitle" style="margin-top:0">Bienvenue — Configuration rapide de votre église</h4>
     <p class="mut">Personnalisez en 10 secondes l'identité affichée sur votre programme et vos bandeaux :</p>
     <input id="obOrg0" placeholder="Nom de l'église (ex. Église Vie Nouvelle)">
     <input id="obOrg1" placeholder="Sous-titre / Ministère" style="margin-top:4px">
