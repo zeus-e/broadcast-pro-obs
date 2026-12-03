@@ -8,6 +8,10 @@ __pycache__/
 build/
 dist/
 *.spec
+*.msix
+*.msixupload
+*.pfx
+*.cer
 
 # Données locales de l'église, licences et configuration privée
 vendeur_licences/

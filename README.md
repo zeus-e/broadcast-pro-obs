@@ -1,21 +1,19 @@
-# Broadcast Pro — OBS Studio Worship & Broadcast Controller
+# MCCS Broadcast Pro — OBS Studio Worship & Broadcast Controller
 
-**Broadcast Pro** is a free, 100% offline, Open-Source (MIT) broadcast control suite designed for OBS Studio and live church/community events.
+**MCCS Broadcast Pro** is a free, local-first, Open-Source (MIT) broadcast control suite designed for OBS Studio, churches, and live community events.
 
 ## Features
-- **Bilingual Bible Projection (OBS Lower-Thirds):** Instant reference & full-text search across public-domain and user-imported Bible modules (`.bib` / `.json`), with side-by-side dual-language display.
+- **Bilingual Bible Projection (OBS Lower-Thirds):** Instant reference & full-text search across public-domain and user-imported Bible modules (`.bib` / `.json`), with side-by-side dual-language display and auto-fitting columns (`overlay.html`).
 - **Song Lyrics & Service Cue List (*Conducteur*):** Verse-by-verse or line-by-line lyrics control, reusable announcements, presets, countdown timer, and news ticker.
-- **Live Schedule Poster & Stage Display (`retour.html`):** Real-time stage confidence monitor for speakers with timer and private alerts, plus HD schedule export (`programme.html`).
-- **OBS WebSocket & LAN Tablet Mode:** Direct scene switching and status monitoring (`ws://127.0.0.1:4455`), plus read-only/proposal mode for room assistants over local Wi-Fi.
-- **Offline Speech Recognition:** Built-in local Whisper speech-to-text (`vendor/`) for hands-free Bible reference lookup with zero cloud dependency.
+- **AI Song Lyrics Transcription (Offline Whisper + YouTube):** Built-in local Whisper speech-to-text (`vendor/`) for offline Bible lookup and local audio transcription, plus subtitle/audio lyrics extraction from YouTube URLs (`youtube_lyrics.py`).
+- **Beginner & Pro Modes + Accessibility:** Guided *Mode Débutant* for first-time operators alongside full *Interface Pro*, keyboard navigation, and ARIA accessibility.
+- **Stage Monitor & Screen 2 / ATEM Output:** Real-time stage confidence monitor (`retour.html`), HD schedule export (`programme.html`), and secondary monitor / ATEM fullscreen output.
+- **OBS WebSocket & LAN Tablet Mode:** Direct scene switching and status monitoring (`ws://127.0.0.1:4455`), plus proposal/control mode for room assistants over local Wi-Fi.
 
-## Downloads
-Pre-built Windows installers and portable archives are published on the [GitHub Releases](https://github.com/zeus-e/broadcast-pro-obs/releases) page.
-
-## Code Signing & Security
-Free code signing on Windows is provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org).
-
-- Builds are produced transparently and deterministically from this public repository using [GitHub Actions](https://github.com/zeus-e/broadcast-pro-obs/actions).
+## Downloads & Distribution
+- **Windows Installers & Portable Archives:** Published on the [GitHub Releases](https://github.com/zeus-e/broadcast-pro-obs/releases) page (`Setup_Broadcast_Pro.exe` and `MCCS_Broadcast_Pro_Client.zip`).
+- **Microsoft Store (MSIX):** Packaging manifests and build script are included in [`msix/`](msix/README_STORE.md) (`scripts/build_msix.py`).
+- Builds are produced transparently from this public repository using [GitHub Actions](https://github.com/zeus-e/broadcast-pro-obs/actions).
 - Please review our [Privacy Policy](PRIVACY.md) and [MIT License](LICENSE).
 
 ## Quick Start (From Source)
@@ -25,4 +23,4 @@ Free code signing on Windows is provided by [SignPath.io](https://signpath.io), 
    python scripts/fetch_vendor.py
    python serveur.py
    ```
-2. See [LISEZMOI.md](LISEZMOI.md) for detailed French setup instructions.
+2. See [LISEZMOI.md](LISEZMOI.md) for detailed French setup instructions, or run `python MCCS_Broadcast_Pro.py` for the desktop window.
