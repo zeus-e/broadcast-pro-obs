@@ -112,11 +112,19 @@ class TestWifiShareManager(unittest.TestCase):
         # Tester l'accès réseau LAN côté distant (si IP routable ou 127.0.0.2)
         if bind_ip != "127.0.0.1":
             base_lan = f"http://{bind_ip}:{port}"
-            code, rem_no_tok = _req(f"{base_lan}/api/session")
+            for ep in ("/api/session", "/api/wifi-share", "/api/state", "/api/events"):
+                c401, _ = _req(f"{base_lan}{ep}")
+                self.assertEqual(c401, 401, f"Remote unauthenticated GET {ep} must return 401")
+
+            view_tok = st_on["urls"]["overlayTheme"].split("#v=", 1)[1]
+            self.assertTrue(len(view_tok) >= 8)
+            code, rem_view = _req(f"{base_lan}/api/session", headers={"X-View-Token": view_tok})
             self.assertEqual(code, 200)
-            self.assertEqual(rem_no_tok["role"], "readonly")
-            self.assertNotIn("tabletUrl", rem_no_tok)
-            self.assertNotIn("tablet", rem_no_tok["wifi"].get("urls", {}))
+            self.assertEqual(rem_view["role"], "readonly")
+            self.assertNotIn("tabletUrl", rem_view)
+            self.assertNotIn("tablet", rem_view["wifi"].get("urls", {}))
+            cfg_no_tok = json.loads(serveur.CONFIG_FILE.read_text(encoding="utf-8"))
+            self.assertNotIn("tabletToken", cfg_no_tok)
 
             # Client distant avec jeton valide -> role tablet, toujours sans fuite urls.tablet sur GET wifi-share
             code, rem_tok = _req(f"{base_lan}/api/session", headers={"X-Tablet-Token": tok})

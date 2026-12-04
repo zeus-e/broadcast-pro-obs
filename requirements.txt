@@ -1,5 +1,5 @@
-access-parser>=0.0.6
-yt-dlp>=2025.0.0
+access-parser==0.0.6
+yt-dlp==2026.11.23
 # Secours vocal (voice_bridge.py) — facultatif :
 # faster-whisper
 # sounddevice

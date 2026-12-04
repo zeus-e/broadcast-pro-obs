@@ -1,7 +1,7 @@
 // dock/whisper-worker.js — Worker dédié pour transcrire l'audio sans bloquer l'interface régie
 'use strict';
 
-const LIB_URLS = ['/vendor/transformers.min.js', 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3'];
+const LIB_URLS = ['/vendor/transformers.min.js'];
 const HALLU = /sous-titr|merci d'avoir regard|amara\.org|abonnez-vous|thanks for watching/i;
 const pipes = {};
 
@@ -35,9 +35,7 @@ async function getPipe(modelId) {
     lib.env.allowRemoteModels = false;
     lib.env.useBrowserCache = false;
   } else {
-    lib.env.allowLocalModels = false;
-    lib.env.allowRemoteModels = true;
-    lib.env.useBrowserCache = true;
+    throw new Error('Modèle Whisper local absent dans /vendor/models/ (mode 100 % hors ligne).');
   }
   const files = {};
   const pipe = await lib.pipeline('automatic-speech-recognition', id, {

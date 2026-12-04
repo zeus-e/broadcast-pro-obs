@@ -6,7 +6,7 @@
    --------------------------------------------------------------------- */
 const V = { stream: null, ctx: null, proc: null, listening: false, seg: [], prev: null, speaking: false, silent: 0, noise: 0.004,
   busy: false, queue: null, level: 0, transcriber: null, transcribers: {}, loading: false, mode: 'local', ws: null, bridgeDevices: [], retry: null, rate: 16000 };
-const LIB_URLS = ['./vendor/transformers.min.js', 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3'];
+const LIB_URLS = ['./vendor/transformers.min.js'];
 const HALLU = /sous-titr|merci d'avoir regard|amara\.org|abonnez-vous|thanks for watching/i;
 const vlog = txt => { const d = document.createElement('div'); d.textContent = new Date().toLocaleTimeString('fr-FR') + '  ' + txt; const b = $('voiceLog'); b.prepend(d); while (b.childNodes.length > 40) b.lastChild.remove(); };
 const setModelBadge = (txt, cls) => { const b = $('modelBadge'); b.textContent = txt; b.className = 'fix badge ' + (cls || ''); };
@@ -38,9 +38,7 @@ async function ensureWhisperModel(modelId, onProg) {
     lib.env.allowRemoteModels = false;
     lib.env.useBrowserCache = false;
   } else {
-    lib.env.allowLocalModels = false;
-    lib.env.allowRemoteModels = true;
-    lib.env.useBrowserCache = true;
+    throw new Error('Modèle Whisper local absent (exécutez scripts/fetch_vendor.py — aucune requête externe autorisée).');
   }
   const files = {};
   const pipe = await lib.pipeline('automatic-speech-recognition', id, {

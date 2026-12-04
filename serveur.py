@@ -15,6 +15,7 @@ Fonctionnalités :
 import argparse
 import base64
 import hashlib
+import http.cookies
 import http.server
 import json
 import mimetypes
@@ -30,6 +31,7 @@ import sys
 import threading
 import time
 import urllib.parse
+from collections import deque
 from pathlib import Path
 
 import licence
@@ -72,6 +74,8 @@ MEDIA_EXTS = {
 }
 
 MAX_REMOTE_SSE = 24
+MAX_REMOTE_SSE_PER_IP = 4
+MAX_PROPOSE_PER_MIN = 12
 ALLOWED_ROOT_FILES = {
     "dock.html", "overlay.html", "programme.html", "retour.html",
     "multiview.html", "intercom.html", "common.js", "qr.js", "books_i18n.js", "icone_mccs.ico",
@@ -428,7 +432,10 @@ FOLDER_PICKER = None
 OUTPUT_CONTROLLER = None
 TABLET_MODE = False
 TABLET_TOKEN = ""
+VIEW_TOKEN = ""
 LAN_IP = "127.0.0.1"
+PROPOSE_LOCK = threading.Lock()
+PROPOSE_RATE: dict[str, deque] = {}
 
 
 def list_lan_ips() -> list[str]:
@@ -478,15 +485,14 @@ class WifiShareManager:
         self._selected_ip = ""
         self._error = ""
 
-    def _save_prefs(self, enabled=None, ip=None, token=None):
+    def _save_prefs(self, enabled=None, ip=None):
         try:
             cfg = load_config()
             if enabled is not None:
                 cfg["wifiShare"] = bool(enabled)
             if ip is not None:
                 cfg["wifiIp"] = str(ip)
-            if token is not None:
-                cfg["tabletToken"] = str(token)
+            cfg.pop("tabletToken", None)
             save_config(cfg)
         except Exception:
             pass
@@ -519,16 +525,17 @@ class WifiShareManager:
             saved_ip = str(cfg.get("wifiIp") or "").strip()
             if saved_ip:
                 self._selected_ip = saved_ip
-            saved_tok = str(cfg.get("tabletToken") or "").strip()
-            global TABLET_TOKEN
-            if saved_tok and not TABLET_TOKEN:
-                TABLET_TOKEN = saved_tok
+            global TABLET_TOKEN, VIEW_TOKEN
+            if not TABLET_TOKEN:
+                TABLET_TOKEN = secrets.token_urlsafe(12)
+            if not VIEW_TOKEN:
+                VIEW_TOKEN = secrets.token_urlsafe(12)
             should_enable = bool(force_enable or cfg.get("wifiShare"))
         if should_enable:
             self.enable(ip=self._selected_ip or None, persist=False)
 
     def enable(self, ip: str | None = None, persist: bool = True) -> dict:
-        global TABLET_MODE, TABLET_TOKEN, LAN_IP
+        global TABLET_MODE, TABLET_TOKEN, VIEW_TOKEN, LAN_IP
         with self._lock:
             ips = list_lan_ips()
             req_ip = str(ip or "").strip()
@@ -543,6 +550,8 @@ class WifiShareManager:
 
             if not TABLET_TOKEN:
                 TABLET_TOKEN = secrets.token_urlsafe(12)
+            if not VIEW_TOKEN:
+                VIEW_TOKEN = secrets.token_urlsafe(12)
 
             if self._primary_all:
                 TABLET_MODE = True
@@ -551,7 +560,7 @@ class WifiShareManager:
                     self._selected_ip = target_ip
                 self._error = "" if target_ip else "Aucune carte Wi-Fi ou Ethernet active détectée."
                 if persist:
-                    self._save_prefs(enabled=True, ip=self._selected_ip, token=TABLET_TOKEN)
+                    self._save_prefs(enabled=True, ip=self._selected_ip)
                 st = self.status(include_token=True)
                 self._broadcast_status()
                 return st
@@ -562,7 +571,7 @@ class WifiShareManager:
                 LAN_IP = "127.0.0.1"
                 self._error = "Aucune carte Wi-Fi ou Ethernet active détectée sur ce PC."
                 if persist:
-                    self._save_prefs(enabled=False, token=TABLET_TOKEN)
+                    self._save_prefs(enabled=False)
                 st = self.status(include_token=True)
                 self._broadcast_status()
                 return st
@@ -571,7 +580,7 @@ class WifiShareManager:
                 LAN_IP = target_ip
                 self._error = ""
                 if persist:
-                    self._save_prefs(enabled=True, ip=target_ip, token=TABLET_TOKEN)
+                    self._save_prefs(enabled=True, ip=target_ip)
                 st = self.status(include_token=True)
                 self._broadcast_status()
                 return st
@@ -596,7 +605,7 @@ class WifiShareManager:
             LAN_IP = target_ip
             self._error = ""
             if persist:
-                self._save_prefs(enabled=True, ip=target_ip, token=TABLET_TOKEN)
+                self._save_prefs(enabled=True, ip=target_ip)
             st = self.status(include_token=True)
         self._broadcast_status()
         return st
@@ -615,12 +624,13 @@ class WifiShareManager:
         return st
 
     def rotate_token(self, persist: bool = True) -> dict:
-        global TABLET_TOKEN
+        global TABLET_TOKEN, VIEW_TOKEN
         with self._lock:
             TABLET_TOKEN = secrets.token_urlsafe(12)
+            VIEW_TOKEN = secrets.token_urlsafe(12)
             self._error = ""
             if persist:
-                self._save_prefs(token=TABLET_TOKEN)
+                self._save_prefs()
             return self.status(include_token=True)
 
     def set_ip(self, ip: str, persist: bool = True) -> dict:
@@ -651,17 +661,18 @@ class WifiShareManager:
             port = self._port
             enabled = bool(TABLET_MODE and (self._lan_srv is not None or self._primary_all))
             urls = {}
-            if enabled and active_ip:
+            if enabled and active_ip and include_token:
                 base = f"http://{active_ip}:{port}"
+                vt = f"#v={VIEW_TOKEN}" if VIEW_TOKEN else ""
                 urls = {
-                    "overlayTheme": f"{base}/overlay.html?target=live&out=1&outBg=theme",
-                    "overlayBlack": f"{base}/overlay.html?target=live&out=1&outBg=black",
-                    "retour": f"{base}/retour.html",
-                    "programme": f"{base}/programme.html",
-                    "intercom": f"{base}/intercom.html",
-                    "chaire": f"{base}/intercom.html?mode=chaire",
+                    "overlayTheme": f"{base}/overlay.html?target=live&out=1&outBg=theme{vt}",
+                    "overlayBlack": f"{base}/overlay.html?target=live&out=1&outBg=black{vt}",
+                    "retour": f"{base}/retour.html{vt}",
+                    "programme": f"{base}/programme.html{vt}",
+                    "intercom": f"{base}/intercom.html{vt}",
+                    "chaire": f"{base}/intercom.html?mode=chaire{vt}",
                 }
-                if include_token and TABLET_TOKEN:
+                if TABLET_TOKEN:
                     urls["tablet"] = f"{base}/dock.html#{TABLET_TOKEN}"
             with SSE_LOCK:
                 rem_vals = [v for v in SSE_REMOTE.values() if v]
@@ -1183,14 +1194,44 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         tok = self.headers.get("X-Tablet-Token", "")
         return bool(TABLET_MODE and TABLET_TOKEN and tok and secrets.compare_digest(tok, TABLET_TOKEN))
 
+    def _cookie(self, name: str) -> str:
+        raw = self.headers.get("Cookie") or ""
+        if not raw:
+            return ""
+        ck = http.cookies.SimpleCookie()
+        try:
+            ck.load(raw)
+        except Exception:
+            return ""
+        morsel = ck.get(name)
+        return morsel.value if morsel else ""
+
+    def _has_view_access(self) -> bool:
+        if self._is_local_client():
+            return True
+        if self._has_tablet_token():
+            return True
+        if not (TABLET_MODE and VIEW_TOKEN):
+            return False
+        cand = (self.headers.get("X-View-Token") or self._cookie("mccs_vt") or "").strip()
+        return bool(cand and secrets.compare_digest(cand, VIEW_TOKEN))
+
     def _intercom_token(self, query_token: str = "") -> str:
-        return (self.headers.get("X-Intercom-Token") or query_token or "").strip()
+        hdr = (self.headers.get("X-Intercom-Token") or "").strip()
+        if hdr:
+            return hdr
+        return (self._cookie("mccs_ic") or "").strip()
 
     def _intercom_member(self, query_token: str = ""):
-        return INTERCOM.resolve_session(self._intercom_token(query_token), is_local=self._is_local_client())
+        return INTERCOM.resolve_session(self._intercom_token(), is_local=self._is_local_client())
 
     def handle_intercom_sse(self, member: dict):
-        q = INTERCOM.subscribe(member["id"])
+        is_remote = not self._is_local_client()
+        cip = self.client_address[0] if self.client_address else ""
+        try:
+            q = INTERCOM.subscribe(member["id"], client_ip=cip, is_remote=is_remote)
+        except PermissionError as exc:
+            return self.send_json({"ok": False, "error": str(exc)}, 429)
         try:
             if getattr(self, "connection", None) is not None:
                 self.connection.settimeout(25)
@@ -1233,15 +1274,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 hosts.add(LAN_IP.lower())
         return hosts
 
+    def _server_port(self) -> int:
+        return int(getattr(self.server, "server_port", 8800) or 8800)
+
     def _host_ok(self) -> bool:
         raw_host = (self.headers.get("Host") or "").strip()
         if not raw_host:
             return True
         try:
-            parsed_host = (urllib.parse.urlsplit("http://" + raw_host).hostname or "").lower()
+            parsed = urllib.parse.urlsplit("http://" + raw_host)
+            parsed_host = (parsed.hostname or "").lower()
+            parsed_port = parsed.port
         except Exception:
             return False
-        return bool(parsed_host and parsed_host in self._allowed_hosts())
+        if not parsed_host or parsed_host not in self._allowed_hosts():
+            return False
+        if parsed_port is not None and parsed_port != self._server_port():
+            return False
+        return True
 
     def _origin_ok(self) -> bool:
         if not self._host_ok():
@@ -1250,10 +1300,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if not origin:
             return True
         try:
-            host = (urllib.parse.urlsplit(origin).hostname or "").lower()
+            parsed = urllib.parse.urlsplit(origin)
+            scheme = (parsed.scheme or "").lower()
+            host = (parsed.hostname or "").lower()
+            port = parsed.port if parsed.port is not None else (80 if scheme == "http" else None)
         except Exception:
             return False
-        return bool(host and host in self._allowed_hosts())
+        return bool(scheme == "http" and host and host in self._allowed_hosts() and port == self._server_port())
 
     def _is_allowed_static_path(self, raw_path: str) -> bool:
         try:
@@ -1290,11 +1343,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if "--verbeux" in sys.argv:
             super().log_message(fmt, *args)
 
-    def send_json(self, obj, code=200):
+    def send_json(self, obj, code=200, cookies=None):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
+        for c in (cookies or ()):
+            self.send_header("Set-Cookie", c)
         self.end_headers()
         self.wfile.write(body)
 
@@ -1312,8 +1367,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         cip = self.client_address[0] if self.client_address else ""
         q: queue.Queue = queue.Queue(maxsize=200)
         with SSE_LOCK:
-            if is_remote and len(SSE_REMOTE) >= MAX_REMOTE_SSE:
-                return self.send_json({"ok": False, "error": "Trop d'écrans distants connectés"}, 429)
+            if is_remote:
+                if len(SSE_REMOTE) >= MAX_REMOTE_SSE:
+                    return self.send_json({"ok": False, "error": "Trop d'écrans distants connectés"}, 429)
+                ip_cnt = sum(1 for v in SSE_REMOTE.values() if v == cip)
+                if ip_cnt >= MAX_REMOTE_SSE_PER_IP:
+                    return self.send_json({"ok": False, "error": "Trop de connexions pour cet appareil"}, 429)
             SSE_CLIENTS.append(q)
             if is_remote:
                 SSE_REMOTE[q] = cip
@@ -1362,14 +1421,24 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             return
         if parsed.path == "/api/events":
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             return self.handle_sse()
         if parsed.path == "/api/state":
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             return self.send_json(load_state())
         if parsed.path == "/api/visuels":
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             return self.send_json(load_custom_visuels())
         if parsed.path == "/api/fonts":
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             return self.send_json(load_custom_fonts())
         if parsed.path.startswith("/fonts_custom/"):
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             fname = Path(urllib.parse.unquote(parsed.path[14:])).name
             root_f = FONTS_DIR.resolve()
             p = (FONTS_DIR / fname).resolve()
@@ -1384,6 +1453,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(data)
             return
         if parsed.path.startswith("/visuels_custom/"):
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             fname = Path(urllib.parse.unquote(parsed.path[16:])).name
             p = CUSTOM_VIS_DIR / fname
             if not p.is_file():
@@ -1397,6 +1468,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.wfile.write(data)
             return
         if parsed.path.startswith("/api/logo/"):
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             key = re.sub(r"[^a-z0-9_-]", "", parsed.path[10:].lower())
             p = LOGOS_DIR / key
             if not key or not p.is_file():
@@ -1429,6 +1502,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
             return self.send_json(obs_scan())
         if parsed.path == "/api/obs-status":
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             return self.send_json(OBS_BRIDGE.public_status())
         if parsed.path == "/api/obs-multiview":
             if not self._is_local_client():
@@ -1461,6 +1536,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 )
             )
         if parsed.path == "/api/session":
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             is_loc = self._is_local_client()
             role = "operator" if is_loc else ("tablet" if self._has_tablet_token() else "readonly")
             wifi = WIFI_MANAGER.status(include_token=is_loc)
@@ -1476,6 +1553,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 out["tabletUrl"] = wifi["urls"]["tablet"]
             return self.send_json(out)
         if parsed.path == "/api/wifi-share":
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             return self.send_json(WIFI_MANAGER.status(include_token=self._is_local_client()))
         if parsed.path == "/api/output-status":
             if not self._is_local_client():
@@ -1509,6 +1588,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
             return self.send_json({"ok": True, **YT_LIVE.status()})
         if parsed.path == "/api/intercom/directory":
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
             return self.send_json({"ok": True, **INTERCOM.public_directory()})
         if parsed.path == "/api/intercom/state":
             me = self._intercom_member()
@@ -1516,9 +1597,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": "Connexion requise"}, 401)
             return self.send_json({"ok": True, **INTERCOM.get_state_for(me["id"]), "stageTimer": load_state().get("stageTimer")})
         if parsed.path == "/api/intercom/events":
-            qs = urllib.parse.parse_qs(parsed.query or "")
-            qtok = str((qs.get("token") or [""])[0] or "")
-            me = self._intercom_member(qtok)
+            me = self._intercom_member()
             if not me:
                 return self.send_json({"ok": False, "error": "Connexion requise"}, 401)
             return self.handle_intercom_sse(me)
@@ -1595,17 +1674,35 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self.send_json({"ok": False, "error": "Content-Length invalide"}, 400)
         if n < 0:
             return self.send_json({"ok": False, "error": "Content-Length négatif"}, 400)
+        if parsed.path == "/api/view-session":
+            if not self._has_view_access():
+                return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
+            cookies = []
+            if VIEW_TOKEN:
+                cookies.append(f"mccs_vt={VIEW_TOKEN}; Path=/; HttpOnly; SameSite=Strict")
+            return self.send_json({"ok": True}, cookies=cookies)
         if parsed.path == "/api/propose":
             if not (self._is_local_client() or self._has_tablet_token()):
                 return self.send_json({"ok": False, "error": "Jeton tablette requis"}, 403)
             if n > MAX_JSON_BYTES:
                 return self.send_json({"ok": False, "error": "Requête trop volumineuse"}, 413)
+            cip = self.client_address[0] if self.client_address else "local"
+            now_m = time.monotonic()
+            with PROPOSE_LOCK:
+                q_p = PROPOSE_RATE.setdefault(cip, deque())
+                while q_p and (now_m - q_p[0]) > 60.0:
+                    q_p.popleft()
+                if len(q_p) >= MAX_PROPOSE_PER_MIN:
+                    return self.send_json({"ok": False, "error": "Trop de propositions envoyées. Patientez 1 minute."}, 429)
+                q_p.append(now_m)
             raw_p = self.rfile.read(n) if n > 0 else b"{}"
             try:
                 body_p = json.loads(raw_p.decode("utf-8"))
             except Exception:
                 return self.send_json({"ok": False, "error": "JSON invalide"}, 400)
-            payload = _sanitize_proposal_payload(body_p.get("payload") if isinstance(body_p, dict) else None)
+            if not isinstance(body_p, dict):
+                return self.send_json({"ok": False, "error": "Objet JSON attendu"}, 400)
+            payload = _sanitize_proposal_payload(body_p.get("payload"))
             if payload is None:
                 return self.send_json({"ok": False, "error": "Proposition invalide"}, 400)
             prop = {
@@ -1625,22 +1722,25 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             raw_ic = self.rfile.read(n) if n > 0 else b"{}"
             try:
                 body_ic = json.loads(raw_ic.decode("utf-8"))
-                if not isinstance(body_ic, dict):
-                    body_ic = {}
             except Exception:
                 return self.send_json({"ok": False, "error": "JSON invalide"}, 400)
+            if not isinstance(body_ic, dict):
+                return self.send_json({"ok": False, "error": "Objet JSON attendu"}, 400)
             if parsed.path == "/api/intercom/login":
+                if not self._has_view_access():
+                    return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
                 ip = self.client_address[0] if self.client_address else ""
                 try:
                     res = INTERCOM.login(str(body_ic.get("memberId") or ""), str(body_ic.get("pin") or ""), client_ip=ip)
-                    return self.send_json({"ok": True, **res})
+                    ck = f"mccs_ic={res['token']}; Path=/api/intercom; HttpOnly; SameSite=Strict"
+                    return self.send_json({"ok": True, **res}, cookies=[ck])
                 except PermissionError as exc:
                     return self.send_json({"ok": False, "error": str(exc)}, 429)
                 except ValueError as exc:
                     return self.send_json({"ok": False, "error": str(exc)}, 401)
             if parsed.path == "/api/intercom/logout":
-                INTERCOM.logout(self._intercom_token(str(body_ic.get("token") or "")))
-                return self.send_json({"ok": True})
+                INTERCOM.logout(self._intercom_token())
+                return self.send_json({"ok": True}, cookies=["mccs_ic=; Path=/api/intercom; Max-Age=0; HttpOnly; SameSite=Strict"])
             me = self._intercom_member()
             if not me:
                 return self.send_json({"ok": False, "error": "Connexion requise"}, 401)
@@ -1754,7 +1854,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         try:
             body = json.loads(raw.decode("utf-8"))
         except Exception:
-            body = {}
+            return self.send_json({"ok": False, "error": "JSON invalide"}, 400)
+        if not isinstance(body, dict):
+            return self.send_json({"ok": False, "error": "Objet JSON attendu"}, 400)
 
         if parsed.path == "/api/cmd":
             if "statePatch" in body:
@@ -1912,7 +2014,22 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": str(exc)}, 400)
         return self.send_json({"error": "Endpoint inconnu"}, 404)
 
+    def _is_active_broadcast_media(self, rel: str) -> bool:
+        st = load_state()
+        for key in ("media", "live"):
+            block = st.get(key)
+            if isinstance(block, dict) and block.get("rel") == rel:
+                return True
+        for layer in st.get("layers") or []:
+            if isinstance(layer, dict) and layer.get("visible") and layer.get("srcType") == "media" and layer.get("rel") == rel:
+                return True
+        return False
+
     def serve_media(self, rel: str):
+        if not self._has_view_access():
+            return self.send_json({"ok": False, "error": "Jeton de lecture requis"}, 401)
+        if not self._is_local_client() and not self._is_active_broadcast_media(rel):
+            return self.send_error(403, "Média non diffusé actuellement")
         cfg = load_config()
         mdir = cfg.get("mediaDir", "")
         if not mdir:
@@ -2007,15 +2124,17 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
 
 
 def start_server(port=8800, tablet=False):
-    global TABLET_MODE, TABLET_TOKEN, LAN_IP
+    global TABLET_MODE, TABLET_TOKEN, VIEW_TOKEN, LAN_IP
     TABLET_MODE = False
+    TABLET_TOKEN = ""
+    VIEW_TOKEN = ""
     LAN_IP = "127.0.0.1"
     ips = list_lan_ips()
     primary_all = bool(tablet and not ips)
     if primary_all:
         TABLET_MODE = True
-        if not TABLET_TOKEN:
-            TABLET_TOKEN = secrets.token_urlsafe(12)
+        TABLET_TOKEN = secrets.token_urlsafe(12)
+        VIEW_TOKEN = secrets.token_urlsafe(12)
     OBS_BRIDGE.start()
     bind_host = "0.0.0.0" if primary_all else "127.0.0.1"
     srv = Server((bind_host, port), Handler)

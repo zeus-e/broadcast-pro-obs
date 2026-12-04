@@ -107,7 +107,7 @@
       <div id="memberGrid" class="member-grid"></div>
       <div id="pinBox" style="display:none;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px">
         <div style="font-weight:700" id="pinWho"></div>
-        <input id="pinInput" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••">
+        <input id="pinInput" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••••">
         <div class="pin-pad" id="pinPad"></div>
         <div id="loginErr" style="color:var(--err);font-size:13px;min-height:18px"></div>
         <button id="btnDoLogin" class="btn ok" type="button">Se connecter</button>
@@ -168,6 +168,21 @@
   const $ = id => document.getElementById(id);
   const qs = new URLSearchParams(location.search);
   const AUTH_KEY = 'mccs.icAuth';
+  let VIEW_TOK = '';
+  try {
+    const h = location.hash ? location.hash.slice(1) : '';
+    if (h.startsWith('v=')) {
+      VIEW_TOK = h.slice(2);
+      sessionStorage.setItem('mccs.viewTok', VIEW_TOK);
+      if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
+    } else {
+      VIEW_TOK = sessionStorage.getItem('mccs.viewTok') || '';
+    }
+  } catch (e) {}
+  const viewHeaders = () => VIEW_TOK ? { 'X-View-Token': VIEW_TOK } : {};
+  const viewReady = VIEW_TOK
+    ? fetch('/api/view-session', { method: 'POST', headers: viewHeaders() }).catch(() => {})
+    : Promise.resolve();
   let AUTH = null;
   try { AUTH = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) { AUTH = null; }
 
@@ -198,7 +213,13 @@
     const grid = $('memberGrid'), info = $('loginInfo');
     grid.innerHTML = '';
     try {
-      const r = await fetch('/api/intercom/directory', { cache: 'no-store' });
+      await viewReady;
+      const r = await fetch('/api/intercom/directory', { cache: 'no-store', headers: viewHeaders() });
+      if (r.status === 401) {
+        info.textContent = 'Accès Wi-Fi protégé : scannez le QR Code Intercom actuel affiché en régie.';
+        $('pinBox').style.display = 'none';
+        return;
+      }
       const d = await r.json();
       const list = (d.members || []).filter(m => !m.builtin);
       if (!list.length) {
@@ -245,9 +266,10 @@
     $('btnDoLogin').disabled = true;
     $('loginErr').textContent = '';
     try {
+      await viewReady;
       const r = await fetch('/api/intercom/login', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: Object.assign({ 'Content-Type': 'application/json' }, viewHeaders()),
         body: JSON.stringify({ memberId: selLoginMember.id, pin })
       });
       const d = await r.json();
@@ -460,7 +482,7 @@
   function connectSSE() {
     if (es) { es.close(); es = null; }
     if (!AUTH) return;
-    es = new EventSource('/api/intercom/events?token=' + encodeURIComponent(AUTH.token));
+    es = new EventSource('/api/intercom/events');
     es.onmessage = ev => {
       try {
         const m = JSON.parse(ev.data);

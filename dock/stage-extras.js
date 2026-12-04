@@ -101,7 +101,8 @@ $('btnPropose').onclick = async () => {
 
 async function initSession() {
   try {
-    const r = await fetch('/api/session', { cache: 'no-store', headers: { 'X-Tablet-Token': location.hash.slice(1) } });
+    const hdrs = Object.assign({}, MCCS.authHeaders ? MCCS.authHeaders() : {}, { 'X-Tablet-Token': location.hash.slice(1) });
+    const r = await fetch('/api/session', { cache: 'no-store', headers: hdrs });
     if (!r.ok) return;
     const d = await r.json();
     SESSION = d;

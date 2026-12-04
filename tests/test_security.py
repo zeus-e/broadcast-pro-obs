@@ -44,6 +44,10 @@ class TestSecurityHardening(unittest.TestCase):
         serveur.FONTS_IDX = serveur.FONTS_DIR / "index.json"
         serveur.WIFI_MANAGER.disable(persist=False)
         serveur.TABLET_TOKEN = ""
+        serveur.VIEW_TOKEN = ""
+        serveur.PROPOSE_RATE.clear()
+        serveur._STATE_CACHE = None
+        serveur._STATE_CACHE_KEY = None
         serveur.WIFI_MANAGER._selected_ip = ""
         serveur.WIFI_MANAGER._error = ""
 
@@ -227,6 +231,84 @@ class TestSecurityHardening(unittest.TestCase):
         for ep in ("/api/media", "/api/licence", "/api/output-status", "/api/yt-status"):
             st, _, _ = _raw_http(bind_ip, port, "GET", ep)
             self.assertEqual(st, 403, f"Remote client must be blocked on {ep}")
+
+        # Constat #2 : /media/ nécessite un jeton de lecture ET doit correspondre au média diffusé
+        st_m401, _, _ = _raw_http(bind_ip, port, "GET", "/media/bg.png")
+        self.assertEqual(st_m401, 401)
+        st_m403, _, _ = _raw_http(bind_ip, port, "GET", "/media/bg.png", headers={"X-View-Token": serveur.VIEW_TOKEN})
+        self.assertEqual(st_m403, 403)
+        serveur.STATE_FILE.write_text('{"media": {"rel": "bg.png"}}', encoding="utf-8")
+        serveur._STATE_CACHE = None
+        serveur._STATE_CACHE_KEY = None
+        st_m200, _, _ = _raw_http(bind_ip, port, "GET", "/media/bg.png", headers={"X-View-Token": serveur.VIEW_TOKEN})
+        self.assertEqual(st_m200, 200)
+
+        # Constat #4 : plafond de connexions SSE distantes par IP (MAX_REMOTE_SSE_PER_IP = 4)
+        import socket
+        from pathlib import Path
+        sse_socks = []
+        try:
+            for _ in range(serveur.MAX_REMOTE_SSE_PER_IP):
+                s = socket.create_connection((bind_ip, port), timeout=3)
+                req = (
+                    f"GET /api/events HTTP/1.1\r\n"
+                    f"Host: {bind_ip}:{port}\r\n"
+                    f"X-View-Token: {serveur.VIEW_TOKEN}\r\n\r\n"
+                ).encode("ascii")
+                s.sendall(req)
+                head = s.recv(256)
+                self.assertIn(b"200", head)
+                sse_socks.append(s)
+            st_429, _, _ = _raw_http(bind_ip, port, "GET", "/api/events", headers={"X-View-Token": serveur.VIEW_TOKEN})
+            self.assertEqual(st_429, 429)
+        finally:
+            for s in sse_socks:
+                try:
+                    s.close()
+                except Exception:
+                    pass
+
+        # Constat #5 : aucun repli CDN dans dock/voice.js ni dock/whisper-worker.js
+        root = Path(__file__).resolve().parent.parent
+        for js_rel in ("dock/voice.js", "dock/whisper-worker.js"):
+            txt = (root / js_rel).read_text(encoding="utf-8")
+            self.assertNotIn("cdn.jsdelivr.net", txt, f"{js_rel} must not fall back to CDN")
+            self.assertIn("allowRemoteModels = false", txt)
+
+        # Constat #7 : Origin avec mauvais port refusé, port exact accepté
+        st_bad_org, _, _ = _raw_http(
+            "127.0.0.1", port, "POST", "/api/cmd",
+            body=b'{"action":"clear"}',
+            headers={"Content-Type": "application/json", "Origin": "http://localhost:3000"},
+        )
+        self.assertEqual(st_bad_org, 403)
+        st_ok_org, _, _ = _raw_http(
+            "127.0.0.1", port, "POST", "/api/cmd",
+            body=b'{"action":"clear"}',
+            headers={"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{port}"},
+        )
+        self.assertNotEqual(st_ok_org, 403)
+
+        # Constat #9 : corps JSON non-objet -> 400 ; /api/propose limité à 12/min -> 429 au 13e appel
+        st_non_obj, _, _ = _raw_http(
+            "127.0.0.1", port, "POST", "/api/cmd",
+            body=b"5",
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(st_non_obj, 400)
+        for _ in range(serveur.MAX_PROPOSE_PER_MIN):
+            st_p, _, _ = _raw_http(
+                bind_ip, port, "POST", "/api/propose",
+                body=b'{"payload":{"kind":"lower","pill":"INFO","title":"Test"}}',
+                headers={"Content-Type": "application/json", "X-Tablet-Token": serveur.TABLET_TOKEN},
+            )
+            self.assertEqual(st_p, 200)
+        st_p429, _, _ = _raw_http(
+            bind_ip, port, "POST", "/api/propose",
+            body=b'{"payload":{"kind":"lower","pill":"INFO","title":"Overflow"}}',
+            headers={"Content-Type": "application/json", "X-Tablet-Token": serveur.TABLET_TOKEN},
+        )
+        self.assertEqual(st_p429, 429)
 
     def test_font_upload_rejects_bad_file_and_allows_ttf(self):
         srv = self._start_srv()

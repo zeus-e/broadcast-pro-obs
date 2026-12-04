@@ -99,10 +99,38 @@
     root.setProperty('--roi-hi', mixHex(brightPri, '#FFFFFF', 0.18));
     root.setProperty('--line-hi', 'rgba(' + hexRgb(acc) + ',.48)');
   }
+  let _viewTok = '', _tabTok = '';
+  try {
+    const h = (global.location && global.location.hash) ? global.location.hash.slice(1) : '';
+    if (h.startsWith('v=')) {
+      _viewTok = h.slice(2);
+      sessionStorage.setItem('mccs.viewTok', _viewTok);
+      if (global.history && global.history.replaceState) {
+        global.history.replaceState(null, '', global.location.pathname + global.location.search);
+      }
+    } else if (h && !h.includes('=')) {
+      _tabTok = h;
+      sessionStorage.setItem('mccs.tabTok', _tabTok);
+    } else {
+      _viewTok = sessionStorage.getItem('mccs.viewTok') || '';
+      _tabTok = sessionStorage.getItem('mccs.tabTok') || '';
+    }
+  } catch (e) {}
+  function authHeaders() {
+    const hdr = {};
+    if (_viewTok) hdr['X-View-Token'] = _viewTok;
+    if (_tabTok) hdr['X-Tablet-Token'] = _tabTok;
+    return hdr;
+  }
+  const _viewReady = (global.location && String(global.location.protocol || '').startsWith('http') && (_viewTok || _tabTok) && typeof fetch === 'function')
+    ? fetch('/api/view-session', { method: 'POST', headers: authHeaders() }).catch(() => {})
+    : Promise.resolve();
+
   async function loadCustomFonts() {
     if (!location.protocol.startsWith('http')) return [];
     try {
-      const r = await fetch('/api/fonts', { cache: 'no-store' });
+      await _viewReady;
+      const r = await fetch('/api/fonts', { cache: 'no-store', headers: authHeaders() });
       if (!r.ok) return [];
       const list = await r.json();
       if (!Array.isArray(list)) return [];
@@ -308,7 +336,11 @@
     opts = opts || {};
     let blob = null;
     if (serverLogos.has(key) && location.protocol.startsWith('http')) {
-      try { const r = await fetch('/api/logo/' + encodeURIComponent(key) + '?t=' + Date.now(), { cache: 'no-store' }); if (r.ok) blob = await r.blob(); } catch (e) {}
+      try {
+        await _viewReady;
+        const r = await fetch('/api/logo/' + encodeURIComponent(key) + '?t=' + Date.now(), { cache: 'no-store', headers: authHeaders() });
+        if (r.ok) blob = await r.blob();
+      } catch (e) {}
     }
     if (!blob) { try { blob = await idb.get('logos', key); } catch (e) {} }
     if (blob) {
@@ -359,7 +391,8 @@
   async function loadServerState() {
     if (!location.protocol.startsWith('http')) return {};
     try {
-      const r = await fetch('/api/state', { cache: 'no-store' });
+      await _viewReady;
+      const r = await fetch('/api/state', { cache: 'no-store', headers: authHeaders() });
       if (!r.ok) return {};
       const st = await r.json();
       applyStateToLS(st);
@@ -382,17 +415,19 @@
     if (e.key === 'mccs.msg' && e.newValue) { try { dispatch(JSON.parse(e.newValue)); } catch (_) {} }
   });
   if (location.protocol.startsWith('http') && 'EventSource' in global) {
-    try {
-      const es = new EventSource('/api/events');
-      es.onmessage = ev => {
-        try {
-          const m = JSON.parse(ev.data);
-          if (m._origin === ORIGIN) return;
-          if (m.statePatch) applyStateToLS(m.statePatch);
-          dispatch(m);
-        } catch (e) {}
-      };
-    } catch (e) {}
+    _viewReady.then(() => {
+      try {
+        const es = new EventSource('/api/events');
+        es.onmessage = ev => {
+          try {
+            const m = JSON.parse(ev.data);
+            if (m._origin === ORIGIN) return;
+            if (m.statePatch) applyStateToLS(m.statePatch);
+            dispatch(m);
+          } catch (e) {}
+        };
+      } catch (e) {}
+    });
   }
   function send(msg, statePatch) {
     const m = Object.assign({}, msg, { _id: Date.now().toString(36) + Math.random().toString(36).slice(2), _origin: ORIGIN });
@@ -450,7 +485,7 @@
   global.MCCS = {
     PALETTE, THEME_PRESETS, TEMPLATE_STARTERS, FONT_STACKS, DEFAULT_STYLE, DEFAULT_PROGRAMME, DEFAULT_SETTINGS,
     ls, clone, getStyle, getTheme, applyThemeVars, fontStack, deriveThemeFromPair, applyDockAccent, loadCustomFonts,
-    spellcheckFr, getProgramme, getSettings, idb,
+    spellcheckFr, getProgramme, getSettings, idb, authHeaders,
     LOGO_KEYS, logoURL, saveLogo, hasCustomLogo, visuelURL, blobToDataURL, loadServerState,
     send, on, norm, uid, esc, fitFont
   };

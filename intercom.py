@@ -43,9 +43,15 @@ DEFAULT_GROUPS = [
 ]
 
 MAX_MSGS_PER_ROOM = 120
-MAX_FAILS_WINDOW_S = 60.0
-MAX_FAILS_COUNT = 10
-PIN_RE = re.compile(r"^\d{4,8}$")
+PAIR_FAILS_WINDOW_S = 300.0
+PAIR_FAILS_MAX = 5
+MEMBER_FAILS_WINDOW_S = 600.0
+MEMBER_FAILS_MAX = 12
+SESSION_TTL_S = 12 * 3600.0
+SESSION_IDLE_S = 4 * 3600.0
+MAX_INTERCOM_SSE = 40
+MAX_INTERCOM_SSE_PER_IP = 4
+PIN_RE = re.compile(r"^\d{6,8}$")
 
 
 def _atomic_write(path: Path, text: str) -> None:
@@ -69,17 +75,30 @@ def _atomic_write(path: Path, text: str) -> None:
                 pass
 
 
-def _hash_pin(pin: str, salt: Optional[str] = None) -> tuple[str, str]:
-    s = salt or secrets.token_hex(8)
-    digest = hashlib.sha256(f"{s}:{pin}".encode("utf-8")).hexdigest()
-    return s, digest
+def _hash_pin(pin: str, salt: Optional[str] = None) -> tuple[str, str, str]:
+    s = salt or secrets.token_hex(16)
+    digest = hashlib.scrypt(
+        pin.encode("utf-8"),
+        salt=bytes.fromhex(s),
+        n=16384,
+        r=8,
+        p=1,
+        dklen=32,
+    ).hex()
+    return s, digest, "scrypt"
 
 
-def _verify_pin(pin: str, salt: str, digest: str) -> bool:
+def _verify_pin(pin: str, salt: str, digest: str, alg: str = "") -> bool:
     if not pin or not salt or not digest:
         return False
-    _, cand = _hash_pin(pin, salt)
-    return hmac.compare_digest(cand, digest)
+    if alg == "scrypt":
+        try:
+            _, cand, _ = _hash_pin(pin, salt)
+            return hmac.compare_digest(cand, digest)
+        except ValueError:
+            return False
+    legacy = hashlib.sha256(f"{salt}:{pin}".encode("utf-8")).hexdigest()
+    return hmac.compare_digest(legacy, digest)
 
 
 def dm_room_id(id_a: str, id_b: str) -> str:
@@ -100,8 +119,10 @@ class IntercomManager:
         self._messages: dict[str, deque] = {}
         self._sessions: dict[str, dict] = {}
         self._sse_subs: dict[queue.Queue, str] = {}
+        self._sse_ips: dict[queue.Queue, str] = {}
         self._last_seen: dict[str, float] = {}
-        self._login_fails: dict[str, deque] = {}
+        self._login_fails_pair: dict[tuple[str, str], deque] = {}
+        self._login_fails_member: dict[str, deque] = {}
 
         self._load_directory()
 
@@ -139,6 +160,7 @@ class IntercomManager:
                                     "builtin": bool(m.get("builtin")),
                                     "pinSalt": str(m.get("pinSalt") or ""),
                                     "pinHash": str(m.get("pinHash") or ""),
+                                    "pinAlg": str(m.get("pinAlg") or ""),
                                 })
                         for g in raw.get("groups") or []:
                             if isinstance(g, dict) and g.get("id") and g.get("name"):
@@ -232,11 +254,11 @@ class IntercomManager:
             raise ValueError("Rôle invalide")
         clean_pin = str(pin or "").strip()
         if not clean_pin:
-            clean_pin = f"{secrets.randbelow(10000):04d}"
+            clean_pin = f"{secrets.randbelow(1000000):06d}"
         elif not PIN_RE.match(clean_pin):
-            raise ValueError("Le code PIN doit contenir 4 à 8 chiffres")
+            raise ValueError("Le code PIN doit contenir 6 à 8 chiffres")
 
-        salt, digest = _hash_pin(clean_pin)
+        salt, digest, alg = _hash_pin(clean_pin)
         mid = "mb_" + secrets.token_hex(4)
         rec = {
             "id": mid,
@@ -245,6 +267,7 @@ class IntercomManager:
             "builtin": False,
             "pinSalt": salt,
             "pinHash": digest,
+            "pinAlg": alg,
         }
         with self._lock:
             self._members.append(rec)
@@ -287,16 +310,17 @@ class IntercomManager:
     def reset_pin(self, member_id: str, pin: str = "") -> dict:
         clean_pin = str(pin or "").strip()
         if not clean_pin:
-            clean_pin = f"{secrets.randbelow(10000):04d}"
+            clean_pin = f"{secrets.randbelow(1000000):06d}"
         elif not PIN_RE.match(clean_pin):
-            raise ValueError("Le code PIN doit contenir 4 à 8 chiffres")
-        salt, digest = _hash_pin(clean_pin)
+            raise ValueError("Le code PIN doit contenir 6 à 8 chiffres")
+        salt, digest, alg = _hash_pin(clean_pin)
         with self._lock:
             m = next((x for x in self._members if x["id"] == member_id), None)
             if not m or m.get("builtin"):
                 raise ValueError("Membre introuvable")
             m["pinSalt"] = salt
             m["pinHash"] = digest
+            m["pinAlg"] = alg
             for tok in [t for t, s in self._sessions.items() if s["memberId"] == member_id]:
                 self._sessions.pop(tok, None)
             self._save_directory_locked()
@@ -356,23 +380,36 @@ class IntercomManager:
 
     def login(self, member_id: str, pin: str, client_ip: str = "") -> dict:
         ip = str(client_ip or "unknown")
+        mid = str(member_id or "")
         now_m = time.monotonic()
         with self._lock:
-            fails = self._login_fails.setdefault(ip, deque())
-            while fails and (now_m - fails[0]) > MAX_FAILS_WINDOW_S:
-                fails.popleft()
-            if len(fails) >= MAX_FAILS_COUNT:
-                raise PermissionError("Trop de tentatives. Patientez 1 minute.")
+            pfails = self._login_fails_pair.setdefault((ip, mid), deque())
+            while pfails and (now_m - pfails[0]) > PAIR_FAILS_WINDOW_S:
+                pfails.popleft()
+            if len(pfails) >= PAIR_FAILS_MAX:
+                raise PermissionError("Trop de tentatives sur ce compte. Patientez 5 minutes.")
 
-            m = next((x for x in self._members if x["id"] == member_id), None)
+            mfails = self._login_fails_member.setdefault(mid, deque())
+            while mfails and (now_m - mfails[0]) > MEMBER_FAILS_WINDOW_S:
+                mfails.popleft()
+            if len(mfails) >= MEMBER_FAILS_MAX:
+                raise PermissionError("Compte temporairement verrouillé. Patientez 10 minutes.")
+
+            m = next((x for x in self._members if x["id"] == mid), None)
             if not m or m["id"] == "regie":
-                fails.append(now_m)
+                pfails.append(now_m)
                 raise ValueError("Membre introuvable ou réservé au poste régie")
-            if not _verify_pin(str(pin or "").strip(), m.get("pinSalt", ""), m.get("pinHash", "")):
-                fails.append(now_m)
+            if not _verify_pin(
+                str(pin or "").strip(),
+                m.get("pinSalt", ""),
+                m.get("pinHash", ""),
+                m.get("pinAlg", ""),
+            ):
+                pfails.append(now_m)
+                mfails.append(now_m)
                 raise ValueError("Code PIN incorrect")
 
-            fails.clear()
+            self._login_fails_pair.pop((ip, mid), None)
             token = secrets.token_urlsafe(24)
             now_t = time.time()
             self._sessions[token] = {"memberId": m["id"], "createdAt": now_t, "lastSeen": now_t}
@@ -396,10 +433,13 @@ class IntercomManager:
             if token:
                 sess = self._sessions.get(token)
                 if sess:
+                    now_t = time.time()
+                    if (now_t - sess["createdAt"]) > SESSION_TTL_S or (now_t - sess["lastSeen"]) > SESSION_IDLE_S:
+                        self._sessions.pop(token, None)
+                        return None
                     mid = sess["memberId"]
                     m = next((x for x in self._members if x["id"] == mid), None)
                     if m:
-                        now_t = time.time()
                         sess["lastSeen"] = now_t
                         self._last_seen[mid] = now_t
                         return m
@@ -503,10 +543,18 @@ class IntercomManager:
             self._messages.clear()
             self._broadcast_locked({"t": "cleared"})
 
-    def subscribe(self, member_id: str) -> queue.Queue:
+    def subscribe(self, member_id: str, client_ip: str = "", is_remote: bool = False) -> queue.Queue:
         q: queue.Queue = queue.Queue(maxsize=150)
         with self._lock:
+            if len(self._sse_subs) >= MAX_INTERCOM_SSE:
+                raise PermissionError("Trop de connexions intercom simultanées")
+            if is_remote and client_ip:
+                ip_cnt = sum(1 for ip in self._sse_ips.values() if ip == client_ip)
+                if ip_cnt >= MAX_INTERCOM_SSE_PER_IP:
+                    raise PermissionError("Trop de connexions intercom pour cet appareil")
             self._sse_subs[q] = member_id
+            if client_ip:
+                self._sse_ips[q] = client_ip
             self._last_seen[member_id] = time.time()
             self._broadcast_directory_locked()
         return q
@@ -514,6 +562,7 @@ class IntercomManager:
     def unsubscribe(self, q: queue.Queue) -> None:
         with self._lock:
             mid = self._sse_subs.pop(q, None)
+            self._sse_ips.pop(q, None)
             if mid:
                 self._broadcast_directory_locked()
 
@@ -531,5 +580,6 @@ class IntercomManager:
                 except queue.Full:
                     pass
             self._sse_subs.clear()
+            self._sse_ips.clear()
             self._sessions.clear()
             self._messages.clear()
