@@ -123,6 +123,61 @@ class TestObsAnalyzer(unittest.TestCase):
         self.assertEqual(live["shots"]["Atem"], "data:image/jpeg;base64,AAA")
         self.assertEqual(live["shots"]["ADO"], "data:image/jpeg;base64,BBB")
 
+    def test_obs_ws_bridge_multiview_ttl_backoff_and_projector(self):
+        import time
+        from unittest import mock
+        import serveur
+
+        br = serveur.ObsWsBridge()
+        br._state["connected"] = True
+        br._state["scene"] = "Atem"
+        br._state["scenes"] = ["Atem"]
+        br._state["videoInputs"] = [{"name": "Cam1", "kind": "dshow_input"}, {"name": "CamOff", "kind": "dshow_input"}]
+        br._sock = object()
+        now = time.monotonic()
+        br._shot_cache["inputs:Cam1"] = (now, "data:image/jpeg;base64,FRESH")
+        br._shot_cache["inputs:CamOff"] = (now - 10.0, "data:image/jpeg;base64,STALE")
+        br._shot_fail_until["inputs:CamOff"] = now + 3.0
+
+        with mock.patch.object(br, "request_id", return_value="") as req_id_mock:
+            res = br.get_multiview(targets=["Cam1", "CamOff"], width=280, kind="inputs", quality=48, max_age=0.14)
+        self.assertEqual(res["shots"]["Cam1"], "data:image/jpeg;base64,FRESH")
+        self.assertEqual(res["shots"]["CamOff"], "data:image/jpeg;base64,STALE")
+        req_id_mock.assert_not_called()
+
+        with mock.patch.object(br, "request", return_value=True) as req_mock:
+            ok = br.open_projector()
+        self.assertTrue(ok)
+        req_mock.assert_called_once_with(
+            "OpenVideoMixProjector",
+            {"videoMixType": "OBS_WEBSOCKET_VIDEO_MIX_TYPE_MULTIVIEW", "monitorIndex": -1},
+        )
+
+        dock_html = (ROOT / "dock.html").read_text(encoding="utf-8")
+        mv_html = (ROOT / "multiview.html").read_text(encoding="utf-8")
+        self.assertIn('id="btnMvObsNative"', dock_html)
+        self.assertIn('value="180"', dock_html)
+        self.assertIn('id="spGender"', dock_html)
+        self.assertIn("MISSIONNAIRE INTERNATIONALE", dock_html)
+        self.assertIn('id="btnObsNative"', mv_html)
+        self.assertIn('value="180"', mv_html)
+
+        overlay_html = (ROOT / "overlay.html").read_text(encoding="utf-8")
+        speakers_js = (ROOT / "dock" / "speakers.js").read_text(encoding="utf-8")
+        common_js = (ROOT / "common.js").read_text(encoding="utf-8")
+        self.assertIn("masked-by-lower", overlay_html)
+        self.assertIn("syncLowerLayerMask", overlay_html)
+        self.assertIn("Missionnaire International", speakers_js)
+        self.assertIn("Missionnaire Internationale", speakers_js)
+        self.assertIn("accordRole", speakers_js)
+        self.assertIn("lower-glass", overlay_html)
+        self.assertIn("lower-minimal", overlay_html)
+        self.assertIn('id="btnImportFont"', dock_html)
+        self.assertIn('id="thFreeMain"', dock_html)
+        self.assertIn('id="btnSpellSong"', dock_html)
+        self.assertIn("calligraphy", common_js)
+        self.assertIn("spellcheckFr", common_js)
+
     def test_obs_browser_sources_enable_reroute_audio_and_dock_mutes_preview(self):
         tpl = obs_gen.build_template("http://localhost:8800", "MCCS")
         ov = next(s for s in tpl["sources"] if s["name"] == "Overlay - Bandeaux + Chants")

@@ -258,6 +258,14 @@ def main():
         except Exception:
             pass
         try:
+            serveur.WIFI_MANAGER.disable(persist=False)
+        except Exception:
+            pass
+        try:
+            serveur.YT_LIVE.disconnect()
+        except Exception:
+            pass
+        try:
             srv.shutdown()
         except Exception:
             pass

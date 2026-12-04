@@ -63,7 +63,9 @@
   }
 
   function applyTheme() {
-    MCCS.applyThemeVars(document.documentElement, MCCS.getTheme());
+    const st = MCCS.getStyle();
+    MCCS.applyThemeVars(document.documentElement, st.theme);
+    document.body.style.fontFamily = MCCS.fontStack ? MCCS.fontStack(st) : '';
     const pg = MCCS.getProgramme();
     $('orgName').textContent = (pg.orgLines && pg.orgLines[0] ? pg.orgLines[0] + ' — ' : '') + 'RETOUR SCÈNE';
   }
@@ -81,7 +83,7 @@
       $('title').textContent = p.ref || '';
       $('body').innerHTML = (p.versions || []).map(v =>
         '<div class="v"><span class="tag">[' + MCCS.esc(v.abbr) + ']</span>' +
-        v.parts.map(pt => (v.parts.length > 1 ? '<sup>' + pt.n + '</sup> ' : '') + MCCS.esc(pt.t)).join(' ') + '</div>'
+        v.parts.map(pt => (v.parts.length > 1 ? '<sup>' + MCCS.esc(pt.n) + '</sup> ' : '') + MCCS.esc(pt.t)).join(' ') + '</div>'
       ).join('');
       $('sub').textContent = '';
     } else if (p.kind === 'song') {
@@ -138,6 +140,7 @@
 
   MCCS.on(m => {
     if (m.t === 'style' || m.t === 'programme') applyTheme();
+    if (m.t === 'fonts' && MCCS.loadCustomFonts) MCCS.loadCustomFonts().then(applyTheme);
     if (m.t === 'stageMsg') renderFlash();
     if (m.t === 'stageTimer' || m.t === 'countdown') tickClocks();
     if (m.t === 'sermon') renderSermon();
@@ -150,6 +153,7 @@
   setInterval(tickClocks, 250);
   (async function boot() {
     await MCCS.loadServerState();
+    if (MCCS.loadCustomFonts) await MCCS.loadCustomFonts();
     applyTheme();
     const lv = MCCS.ls.get('mccs.live', null);
     renderLive(lv && lv.payload ? lv.payload : null);

@@ -34,6 +34,7 @@ from pathlib import Path
 
 import licence
 import generer_scenes_obs as obs_gen
+import youtube_live
 import youtube_lyrics
 
 try:
@@ -57,10 +58,11 @@ APP_DATA = DATA_DIR / "data"
 LOGOS_DIR = APP_DATA / "logos"
 CUSTOM_VIS_DIR = APP_DATA / "visuels_custom"
 YT_CACHE_DIR = APP_DATA / "yt_cache"
+FONTS_DIR = APP_DATA / "fonts"
+FONTS_IDX = FONTS_DIR / "index.json"
 CUSTOM_VIS_IDX = CUSTOM_VIS_DIR / "index.json"
 STATE_FILE = APP_DATA / "state_regie.json"
 CONFIG_FILE = DATA_DIR / "config_regie.json"
-DEFAULT_MEDIA_DIR = Path(r"C:\Users\Adonai\Desktop\affiche mccs")
 
 MEDIA_EXTS = {
     ".mp4": "video", ".webm": "video", ".mov": "video", ".m4v": "video",
@@ -68,9 +70,141 @@ MEDIA_EXTS = {
     ".png": "image", ".jpg": "image", ".jpeg": "image", ".webp": "image",
 }
 
+MAX_REMOTE_SSE = 24
+ALLOWED_ROOT_FILES = {
+    "dock.html", "overlay.html", "programme.html", "retour.html",
+    "multiview.html", "common.js", "qr.js", "books_i18n.js", "icone_mccs.ico",
+}
+ALLOWED_STATIC_PREFIXES = ("dock/", "bibles/", "visuels/", "vendor/")
+ALLOWED_STATIC_EXTS = {
+    ".html", ".css", ".js", ".mjs", ".wasm", ".json", ".onnx", ".txt",
+    ".png", ".jpg", ".jpeg", ".webp", ".gif", ".ico", ".woff2",
+}
+
 STATE_LOCK = threading.Lock()
+_STATE_CACHE: dict | None = None
+_STATE_CACHE_KEY: tuple | None = None
 SSE_LOCK = threading.Lock()
 SSE_CLIENTS: list[queue.Queue] = []
+SSE_REMOTE: dict[queue.Queue, str] = {}
+
+
+def _atomic_write_text(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        tmp.write_text(text, encoding="utf-8")
+        for attempt in range(3):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 2:
+                    raise
+                time.sleep(0.005)
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
+
+
+def _state_file_key() -> tuple:
+    if not STATE_FILE.exists():
+        return (str(STATE_FILE), None, 0)
+    try:
+        st = STATE_FILE.stat()
+        return (str(STATE_FILE), st.st_mtime_ns, st.st_size)
+    except OSError:
+        return (str(STATE_FILE), None, 0)
+
+
+def _detect_image_mime(data: bytes) -> str:
+    if not data:
+        return ""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "image/png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "image/jpeg"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "image/webp"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "image/gif"
+    return ""
+
+
+def _detect_font_format(data: bytes) -> tuple[str, str]:
+    if not data or len(data) < 4:
+        return "", ""
+    if data.startswith((b"\x00\x01\x00\x00", b"true")):
+        return ".ttf", "font/ttf"
+    if data.startswith(b"OTTO"):
+        return ".otf", "font/otf"
+    if data.startswith(b"wOFF"):
+        return ".woff", "font/woff"
+    if data.startswith(b"wOF2"):
+        return ".woff2", "font/woff2"
+    return "", ""
+
+
+def load_custom_fonts() -> list:
+    if FONTS_IDX.exists():
+        try:
+            items = json.loads(FONTS_IDX.read_text(encoding="utf-8"))
+            if isinstance(items, list):
+                return items
+        except Exception:
+            pass
+    return []
+
+
+def save_custom_fonts(items: list):
+    FONTS_DIR.mkdir(parents=True, exist_ok=True)
+    FONTS_IDX.write_text(json.dumps(items, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _sanitize_proposal_payload(payload: dict) -> dict | None:
+    if not isinstance(payload, dict):
+        return None
+    kind = str(payload.get("kind") or "")
+    if kind == "verse":
+        versions_in = payload.get("versions")
+        if not isinstance(versions_in, list) or not versions_in:
+            return None
+        versions = []
+        for v in versions_in[:4]:
+            if not isinstance(v, dict):
+                continue
+            parts_in = v.get("parts")
+            if not isinstance(parts_in, list) or not parts_in:
+                continue
+            parts = []
+            for pt in parts_in[:40]:
+                if not isinstance(pt, dict):
+                    continue
+                parts.append({"n": str(pt.get("n") if pt.get("n") is not None else "")[:16], "t": str(pt.get("t") or "")[:1200]})
+            if parts:
+                versions.append({"abbr": str(v.get("abbr") or "")[:24], "parts": parts})
+        if not versions:
+            return None
+        return {"kind": "verse", "ref": str(payload.get("ref") or "")[:160], "versions": versions}
+    if kind == "song":
+        lines_in = payload.get("lines")
+        if not isinstance(lines_in, list) or not lines_in:
+            return None
+        lines = [str(x)[:300] for x in lines_in[:24] if x is not None]
+        if not lines:
+            return None
+        return {"kind": "song", "title": str(payload.get("title") or "")[:160], "lines": lines}
+    if kind == "lower":
+        return {
+            "kind": "lower",
+            "pill": str(payload.get("pill") or "")[:80],
+            "title": str(payload.get("title") or "")[:160],
+            "sub": str(payload.get("sub") or "")[:240],
+        }
+    return None
 
 
 def load_config():
@@ -81,9 +215,7 @@ def load_config():
         except Exception:
             cfg = {}
     if not cfg.get("mediaDir"):
-        if DEFAULT_MEDIA_DIR.is_dir():
-            cfg["mediaDir"] = str(DEFAULT_MEDIA_DIR)
-        elif (DATA_DIR / "medias").is_dir():
+        if (DATA_DIR / "medias").is_dir():
             cfg["mediaDir"] = str(DATA_DIR / "medias")
         elif (EXE_DIR / "medias").is_dir():
             cfg["mediaDir"] = str(EXE_DIR / "medias")
@@ -91,39 +223,50 @@ def load_config():
 
 
 def save_config(cfg):
-    CONFIG_FILE.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+    _atomic_write_text(CONFIG_FILE, json.dumps(cfg, ensure_ascii=False, indent=2))
+
+
+def _load_state_dict_locked() -> dict:
+    global _STATE_CACHE, _STATE_CACHE_KEY
+    key = _state_file_key()
+    if _STATE_CACHE is not None and _STATE_CACHE_KEY == key:
+        return dict(_STATE_CACHE)
+    st = {}
+    if STATE_FILE.exists():
+        try:
+            loaded = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                st = loaded
+        except Exception:
+            st = {}
+    _STATE_CACHE = dict(st)
+    _STATE_CACHE_KEY = key
+    return st
 
 
 def load_state():
     with STATE_LOCK:
-        st = {}
-        if STATE_FILE.exists():
-            try:
-                st = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-            except Exception:
-                st = {}
+        st = _load_state_dict_locked()
         logos = [p.name for p in LOGOS_DIR.iterdir() if p.is_file()] if LOGOS_DIR.is_dir() else []
         st["hasLogos"] = logos
         return st
 
 
 def update_state(patch: dict):
+    global _STATE_CACHE, _STATE_CACHE_KEY
     if not isinstance(patch, dict) or not patch:
         return
     with STATE_LOCK:
         APP_DATA.mkdir(parents=True, exist_ok=True)
-        st = {}
-        if STATE_FILE.exists():
-            try:
-                st = json.loads(STATE_FILE.read_text(encoding="utf-8"))
-            except Exception:
-                st = {}
+        st = _load_state_dict_locked()
         for k, v in patch.items():
             if v is None:
                 st.pop(k, None)
             else:
                 st[k] = v
-        STATE_FILE.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+        _atomic_write_text(STATE_FILE, json.dumps(st, ensure_ascii=False))
+        _STATE_CACHE = dict(st)
+        _STATE_CACHE_KEY = _state_file_key()
 
 
 def load_custom_visuels() -> list:
@@ -144,6 +287,7 @@ def broadcast_sse(msg: dict):
     if "_id" not in msg:
         msg = {**msg, "_id": f"srv_{int(time.time() * 1000)}_{os.urandom(3).hex()}"}
     data = f"data: {json.dumps(msg, ensure_ascii=False)}\n\n".encode("utf-8")
+    rem_dropped = False
     with SSE_LOCK:
         dead = []
         for q in SSE_CLIENTS:
@@ -152,7 +296,20 @@ def broadcast_sse(msg: dict):
             except queue.Full:
                 dead.append(q)
         for q in dead:
-            SSE_CLIENTS.remove(q)
+            if q in SSE_CLIENTS:
+                SSE_CLIENTS.remove(q)
+            if SSE_REMOTE.pop(q, None) is not None:
+                rem_dropped = True
+            try:
+                q.get_nowait()
+            except queue.Empty:
+                pass
+            try:
+                q.put_nowait(None)
+            except queue.Full:
+                pass
+    if rem_dropped:
+        WIFI_MANAGER._broadcast_status()
 
 
 def scan_media(media_dir: str):
@@ -263,6 +420,7 @@ def obs_install(mode: str, port: int):
 
 
 MAX_IMAGE_BYTES = 25 * 1024 * 1024
+MAX_FONT_BYTES = 10 * 1024 * 1024
 MAX_BIB_BYTES = 50 * 1024 * 1024
 MAX_JSON_BYTES = 10 * 1024 * 1024
 FOLDER_PICKER = None
@@ -272,24 +430,253 @@ TABLET_TOKEN = ""
 LAN_IP = "127.0.0.1"
 
 
+def list_lan_ips() -> list[str]:
+    """Retourne les adresses IPv4 locales non-loopback disponibles sur le PC."""
+    ordered: list[str] = []
+
+    def _add(cand: str):
+        ip = str(cand or "").strip()
+        if not ip or ip.startswith("127.") or ip == "0.0.0.0":
+            return
+        if ip not in ordered:
+            ordered.append(ip)
+
+    for probe in (("8.8.8.8", 80), ("192.168.1.1", 80), ("10.0.0.1", 80)):
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.settimeout(0.35)
+            s.connect(probe)
+            _add(s.getsockname()[0])
+            s.close()
+        except Exception:
+            pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            _add(info[4][0])
+    except Exception:
+        pass
+    regular = [ip for ip in ordered if not ip.startswith("169.254.")]
+    link_local = [ip for ip in ordered if ip.startswith("169.254.")]
+    return regular + link_local
+
+
 def detect_lan_ip() -> str:
-    try:
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        s.settimeout(0.5)
-        s.connect(("8.8.8.8", 80))
-        ip = s.getsockname()[0]
-        s.close()
-        if ip and not ip.startswith("127."):
-            return ip
-    except Exception:
-        pass
-    try:
-        ip = socket.gethostbyname(socket.gethostname())
-        if ip and not ip.startswith("127."):
-            return ip
-    except Exception:
-        pass
-    return "127.0.0.1"
+    ips = list_lan_ips()
+    return ips[0] if ips else "127.0.0.1"
+
+
+class WifiShareManager:
+    """Pilote à chaud le partage Wi-Fi LAN sans couper le serveur OBS local."""
+
+    def __init__(self):
+        self._lock = threading.RLock()
+        self._port = 8800
+        self._lan_srv = None
+        self._thread = None
+        self._primary_all = False
+        self._selected_ip = ""
+        self._error = ""
+
+    def _save_prefs(self, enabled=None, ip=None, token=None):
+        try:
+            cfg = load_config()
+            if enabled is not None:
+                cfg["wifiShare"] = bool(enabled)
+            if ip is not None:
+                cfg["wifiIp"] = str(ip)
+            if token is not None:
+                cfg["tabletToken"] = str(token)
+            save_config(cfg)
+        except Exception:
+            pass
+
+    def _stop_listener_locked(self):
+        srv = self._lan_srv
+        self._lan_srv = None
+        self._thread = None
+        if srv is not None:
+            try:
+                srv.shutdown()
+            except Exception:
+                pass
+            try:
+                srv.server_close()
+            except Exception:
+                pass
+
+    def _broadcast_status(self):
+        try:
+            broadcast_sse({"t": "wifiStatus", "payload": self.status(include_token=False)})
+        except Exception:
+            pass
+
+    def configure(self, port: int, force_enable: bool = False, primary_all: bool = False):
+        cfg = load_config()
+        with self._lock:
+            self._port = int(port or 8800)
+            self._primary_all = bool(primary_all)
+            saved_ip = str(cfg.get("wifiIp") or "").strip()
+            if saved_ip:
+                self._selected_ip = saved_ip
+            saved_tok = str(cfg.get("tabletToken") or "").strip()
+            global TABLET_TOKEN
+            if saved_tok and not TABLET_TOKEN:
+                TABLET_TOKEN = saved_tok
+            should_enable = bool(force_enable or cfg.get("wifiShare"))
+        if should_enable:
+            self.enable(ip=self._selected_ip or None, persist=False)
+
+    def enable(self, ip: str | None = None, persist: bool = True) -> dict:
+        global TABLET_MODE, TABLET_TOKEN, LAN_IP
+        with self._lock:
+            ips = list_lan_ips()
+            req_ip = str(ip or "").strip()
+            if req_ip and req_ip in ips:
+                target_ip = req_ip
+            elif self._selected_ip and self._selected_ip in ips:
+                target_ip = self._selected_ip
+            elif ips:
+                target_ip = ips[0]
+            else:
+                target_ip = ""
+
+            if not TABLET_TOKEN:
+                TABLET_TOKEN = secrets.token_urlsafe(12)
+
+            if self._primary_all:
+                TABLET_MODE = True
+                LAN_IP = target_ip or "127.0.0.1"
+                if target_ip:
+                    self._selected_ip = target_ip
+                self._error = "" if target_ip else "Aucune carte Wi-Fi ou Ethernet active détectée."
+                if persist:
+                    self._save_prefs(enabled=True, ip=self._selected_ip, token=TABLET_TOKEN)
+                st = self.status(include_token=True)
+                self._broadcast_status()
+                return st
+
+            if not target_ip:
+                self._stop_listener_locked()
+                TABLET_MODE = False
+                LAN_IP = "127.0.0.1"
+                self._error = "Aucune carte Wi-Fi ou Ethernet active détectée sur ce PC."
+                if persist:
+                    self._save_prefs(enabled=False, token=TABLET_TOKEN)
+                st = self.status(include_token=True)
+                self._broadcast_status()
+                return st
+
+            if self._lan_srv is not None and self._selected_ip == target_ip and TABLET_MODE:
+                LAN_IP = target_ip
+                self._error = ""
+                if persist:
+                    self._save_prefs(enabled=True, ip=target_ip, token=TABLET_TOKEN)
+                st = self.status(include_token=True)
+                self._broadcast_status()
+                return st
+
+            self._stop_listener_locked()
+            try:
+                srv = Server((target_ip, self._port), Handler)
+            except Exception as exc:
+                TABLET_MODE = False
+                LAN_IP = "127.0.0.1"
+                self._error = f"Impossible d'écouter sur {target_ip}:{self._port} ({exc})"
+                st = self.status(include_token=True)
+                self._broadcast_status()
+                return st
+
+            th = threading.Thread(target=srv.serve_forever, daemon=True)
+            th.start()
+            self._lan_srv = srv
+            self._thread = th
+            self._selected_ip = target_ip
+            TABLET_MODE = True
+            LAN_IP = target_ip
+            self._error = ""
+            if persist:
+                self._save_prefs(enabled=True, ip=target_ip, token=TABLET_TOKEN)
+            st = self.status(include_token=True)
+        self._broadcast_status()
+        return st
+
+    def disable(self, persist: bool = True) -> dict:
+        global TABLET_MODE, LAN_IP
+        with self._lock:
+            self._stop_listener_locked()
+            TABLET_MODE = False
+            LAN_IP = "127.0.0.1"
+            self._error = ""
+            if persist:
+                self._save_prefs(enabled=False)
+            st = self.status(include_token=True)
+        self._broadcast_status()
+        return st
+
+    def rotate_token(self, persist: bool = True) -> dict:
+        global TABLET_TOKEN
+        with self._lock:
+            TABLET_TOKEN = secrets.token_urlsafe(12)
+            self._error = ""
+            if persist:
+                self._save_prefs(token=TABLET_TOKEN)
+            return self.status(include_token=True)
+
+    def set_ip(self, ip: str, persist: bool = True) -> dict:
+        cand = str(ip or "").strip()
+        with self._lock:
+            ips = list_lan_ips()
+            if not cand or cand not in ips:
+                self._error = f"Adresse IP locale introuvable : {cand or 'vide'}"
+                return self.status(include_token=True)
+            self._selected_ip = cand
+            if TABLET_MODE:
+                return self.enable(ip=cand, persist=persist)
+            self._error = ""
+            if persist:
+                self._save_prefs(ip=cand)
+            return self.status(include_token=True)
+
+    def status(self, include_token: bool = True) -> dict:
+        with self._lock:
+            ips = list_lan_ips()
+            active_ip = ""
+            if TABLET_MODE and LAN_IP and LAN_IP != "127.0.0.1":
+                active_ip = LAN_IP
+            elif self._selected_ip and self._selected_ip in ips:
+                active_ip = self._selected_ip
+            elif ips:
+                active_ip = ips[0]
+            port = self._port
+            enabled = bool(TABLET_MODE and (self._lan_srv is not None or self._primary_all))
+            urls = {}
+            if enabled and active_ip:
+                base = f"http://{active_ip}:{port}"
+                urls = {
+                    "overlayTheme": f"{base}/overlay.html?target=live&out=1&outBg=theme",
+                    "overlayBlack": f"{base}/overlay.html?target=live&out=1&outBg=black",
+                    "retour": f"{base}/retour.html",
+                    "programme": f"{base}/programme.html",
+                }
+                if include_token and TABLET_TOKEN:
+                    urls["tablet"] = f"{base}/dock.html#{TABLET_TOKEN}"
+            with SSE_LOCK:
+                rem_vals = [v for v in SSE_REMOTE.values() if v]
+                remote_count = len(SSE_REMOTE)
+            remote_ips = sorted(set(rem_vals))
+            return {
+                "enabled": enabled,
+                "ip": active_ip or "127.0.0.1",
+                "ips": ips,
+                "port": port,
+                "remoteCount": remote_count,
+                "remoteIps": remote_ips,
+                "urls": urls,
+                "error": self._error,
+            }
+
+
+WIFI_MANAGER = WifiShareManager()
 
 
 def obs_ws_config_path() -> Path:
@@ -332,18 +719,25 @@ class ObsWsBridge:
 
     def __init__(self):
         self._lock = threading.Lock()
+        self._send_lock = threading.Lock()
         self._sock = None
         self._started = False
         self._req_seq = 0
         self._override = None
         self._shot_cache = {}
         self._shot_inflight = {}
+        self._shot_pending_ck = {}
+        self._shot_fail_until = {}
         self._input_settings_req = {}
+        self._last_stream_bytes = None
+        self._last_stream_at = None
         self._state = {
             "configured": False, "enabled": True, "port": 4455,
             "connected": False, "authError": False,
             "scene": "", "scenes": [], "videoInputs": [], "audioRoutedInputs": [],
             "streaming": False, "streamTimecode": "00:00:00",
+            "streamKbps": 0, "streamSkippedFrames": 0, "streamTotalFrames": 0,
+            "streamCongestion": 0.0, "streamReconnecting": False,
             "recording": False, "recordTimecode": "00:00:00",
         }
         self._last_pub = None
@@ -411,8 +805,10 @@ class ObsWsBridge:
             sock = self._sock
         if not sock:
             return False
+        raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         try:
-            self._send_frame(sock, 0x1, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+            with self._send_lock:
+                self._send_frame(sock, 0x1, raw)
             return True
         except Exception:
             return False
@@ -432,7 +828,29 @@ class ObsWsBridge:
     def set_scene(self, scene_name: str) -> bool:
         return self.request("SetCurrentProgramScene", {"sceneName": scene_name})
 
-    def get_multiview(self, targets: list[str] | None = None, width: int = 360, kind: str = "scenes") -> dict:
+    def open_projector(
+        self,
+        mix_type: str = "OBS_WEBSOCKET_VIDEO_MIX_TYPE_MULTIVIEW",
+        monitor_index: int = -1,
+    ) -> bool:
+        return self.request(
+            "OpenVideoMixProjector",
+            {"videoMixType": mix_type, "monitorIndex": int(monitor_index)},
+        )
+
+    def get_multiview(
+        self,
+        targets: list[str] | None = None,
+        width: int = 280,
+        kind: str = "scenes",
+        quality: int = 48,
+        max_age: float = 0.14,
+    ) -> dict:
+        w = max(160, min(640, int(width or 280)))
+        q = max(25, min(85, int(quality or 48)))
+        ttl = max(0.05, min(2.0, float(max_age if max_age is not None else 0.14)))
+        now = time.monotonic()
+
         with self._lock:
             st = dict(self._state)
             if not st.get("connected") or not self._sock:
@@ -441,43 +859,66 @@ class ObsWsBridge:
                     "videoInputs": [], "shots": {},
                     "streaming": False, "recording": False,
                 }
+            # Purge d'éventuelles requêtes expirées (>5s) et limitation du cache screenshots pour éviter toute fuite mémoire
+            stale_rids = [r for r, item in self._shot_inflight.items() if (now - item[3]) > 5.0]
+            for r in stale_rids:
+                it = self._shot_inflight.pop(r, None)
+                if it and self._shot_pending_ck.get(it[1]) == r:
+                    self._shot_pending_ck.pop(it[1], None)
+            stale_fail = [ck for ck, until in self._shot_fail_until.items() if until <= now]
+            for ck in stale_fail:
+                self._shot_fail_until.pop(ck, None)
+            stale_cache = [ck for ck, entry in self._shot_cache.items() if (now - entry[0]) > 60.0]
+            for ck in stale_cache:
+                self._shot_cache.pop(ck, None)
+            if len(self._shot_cache) > 64:
+                ordered = sorted(self._shot_cache.items(), key=lambda kv: kv[1][0], reverse=True)
+                self._shot_cache = dict(ordered[:64])
+
             all_names = [v["name"] for v in (st.get("videoInputs") or [])] if kind == "inputs" else list(st.get("scenes") or [])
             if targets:
                 allowed = set(all_names)
                 chosen = [t for t in targets if t in allowed][:24]
             else:
                 chosen = all_names[:24]
-            now = time.monotonic()
+
             shots = {}
             to_fetch = []
+            waiters = []
             for name in chosen:
                 ck = f"{kind}:{name}"
                 cached = self._shot_cache.get(ck)
-                if cached and (now - cached[0]) < 0.7:
+                if cached and (now - cached[0]) < ttl:
                     shots[name] = cached[1]
-                else:
-                    to_fetch.append((name, ck))
+                    continue
+                if now < self._shot_fail_until.get(ck, 0.0):
+                    if cached:
+                        shots[name] = cached[1]
+                    continue
+                pending_rid = self._shot_pending_ck.get(ck)
+                if pending_rid and pending_rid in self._shot_inflight:
+                    waiters.append((name, ck, pending_rid, self._shot_inflight[pending_rid][2]))
+                    continue
+                to_fetch.append((name, ck))
 
-        w = max(160, min(640, int(width or 360)))
-        waiters = []
         for name, ck in to_fetch:
             ev = threading.Event()
             rid = self.request_id(
                 "GetSourceScreenshot",
-                {"sourceName": name, "imageFormat": "jpeg", "imageWidth": w, "imageCompressionQuality": 62},
+                {"sourceName": name, "imageFormat": "jpeg", "imageWidth": w, "imageCompressionQuality": q},
             )
             if rid:
                 with self._lock:
-                    self._shot_inflight[rid] = (name, ck, ev)
+                    self._shot_inflight[rid] = (name, ck, ev, time.monotonic())
+                    self._shot_pending_ck[ck] = rid
                 waiters.append((name, ck, rid, ev))
 
-        deadline = time.monotonic() + 0.9
-        for name, ck, rid, ev in waiters:
+        deadline = time.monotonic() + 0.35
+        for name, ck, _rid, ev in waiters:
             rem = max(0.0, deadline - time.monotonic())
-            if rem > 0:
+            if rem > 0 and not ev.is_set():
                 ev.wait(rem)
             with self._lock:
-                self._shot_inflight.pop(rid, None)
                 cached = self._shot_cache.get(ck)
                 if cached:
                     shots[name] = cached[1]
@@ -533,7 +974,8 @@ class ObsWsBridge:
                             self._state["authError"] = True
                     break
                 if opcode == 0x9:
-                    self._send_frame(sock, 0xA, payload)
+                    with self._send_lock:
+                        self._send_frame(sock, 0xA, payload)
                     continue
                 if opcode != 0x1:
                     continue
@@ -564,9 +1006,14 @@ class ObsWsBridge:
                         with self._lock:
                             slot = self._shot_inflight.pop(rid, None)
                             if slot:
-                                name, ck, ev = slot
+                                name, ck, ev = slot[0], slot[1], slot[2]
+                                if self._shot_pending_ck.get(ck) == rid:
+                                    self._shot_pending_ck.pop(ck, None)
                                 if ok and rd.get("imageData"):
                                     self._shot_cache[ck] = (time.monotonic(), rd["imageData"])
+                                    self._shot_fail_until.pop(ck, None)
+                                else:
+                                    self._shot_fail_until[ck] = time.monotonic() + 3.0
                                 ev.set()
                         continue
                     if not ok:
@@ -602,8 +1049,28 @@ class ObsWsBridge:
                                 if not iset.get("reroute_audio"):
                                     to_route = bname
                         elif rt == "GetStreamStatus":
-                            self._state["streaming"] = bool(rd.get("outputActive"))
+                            active = bool(rd.get("outputActive"))
+                            self._state["streaming"] = active
                             self._state["streamTimecode"] = str(rd.get("outputTimecode") or "00:00:00").split(".")[0]
+                            b_val = int(rd.get("outputBytes") or 0)
+                            now_m = time.monotonic()
+                            if (
+                                active
+                                and self._last_stream_bytes is not None
+                                and self._last_stream_at is not None
+                                and now_m > self._last_stream_at
+                                and b_val >= self._last_stream_bytes
+                            ):
+                                dt = now_m - self._last_stream_at
+                                self._state["streamKbps"] = round(((b_val - self._last_stream_bytes) * 8) / (dt * 1000))
+                            elif not active:
+                                self._state["streamKbps"] = 0
+                            self._last_stream_bytes = b_val if active else None
+                            self._last_stream_at = now_m if active else None
+                            self._state["streamSkippedFrames"] = int(rd.get("outputSkippedFrames") or 0)
+                            self._state["streamTotalFrames"] = int(rd.get("outputTotalFrames") or 0)
+                            self._state["streamCongestion"] = round(float(rd.get("outputCongestion") or 0.0), 2)
+                            self._state["streamReconnecting"] = bool(rd.get("outputReconnecting"))
                         elif rt == "GetRecordStatus":
                             self._state["recording"] = bool(rd.get("outputActive"))
                             self._state["recordTimecode"] = str(rd.get("outputTimecode") or "00:00:00").split(".")[0]
@@ -631,6 +1098,13 @@ class ObsWsBridge:
                             self._state["streaming"] = bool(ed.get("outputActive"))
                             if not self._state["streaming"]:
                                 self._state["streamTimecode"] = "00:00:00"
+                                self._state["streamKbps"] = 0
+                                self._state["streamSkippedFrames"] = 0
+                                self._state["streamTotalFrames"] = 0
+                                self._state["streamCongestion"] = 0.0
+                                self._state["streamReconnecting"] = False
+                                self._last_stream_bytes = None
+                                self._last_stream_at = None
                         self._emit_if_changed()
                     elif et == "RecordStateChanged":
                         with self._lock:
@@ -641,10 +1115,14 @@ class ObsWsBridge:
         finally:
             with self._lock:
                 self._sock = None
-                for _, _, ev in self._shot_inflight.values():
-                    ev.set()
+                for slot in self._shot_inflight.values():
+                    slot[2].set()
                 self._shot_inflight.clear()
+                self._shot_pending_ck.clear()
+                self._shot_fail_until.clear()
                 self._input_settings_req.clear()
+                self._last_stream_bytes = None
+                self._last_stream_at = None
                 was = self._state["connected"]
                 self._state["connected"] = False
                 if was:
@@ -652,6 +1130,11 @@ class ObsWsBridge:
                     self._state["recording"] = False
                     self._state["streamTimecode"] = "00:00:00"
                     self._state["recordTimecode"] = "00:00:00"
+                    self._state["streamKbps"] = 0
+                    self._state["streamSkippedFrames"] = 0
+                    self._state["streamTotalFrames"] = 0
+                    self._state["streamCongestion"] = 0.0
+                    self._state["streamReconnecting"] = False
             if was:
                 self._emit_if_changed()
             try:
@@ -677,8 +1160,16 @@ class ObsWsBridge:
 OBS_BRIDGE = ObsWsBridge()
 
 
+def _on_yt_live_change(st: dict):
+    broadcast_sse({"t": "ytLive", "payload": st})
+
+
+YT_LIVE = youtube_live.YouTubeLiveMonitor(on_change=_on_yt_live_change)
+
+
 class Handler(http.server.SimpleHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
+    timeout = 15
 
     def _is_local_client(self) -> bool:
         ip = self.client_address[0] if self.client_address else ""
@@ -688,16 +1179,52 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         tok = self.headers.get("X-Tablet-Token", "")
         return bool(TABLET_MODE and TABLET_TOKEN and tok and secrets.compare_digest(tok, TABLET_TOKEN))
 
+    def _allowed_hosts(self) -> set[str]:
+        hosts = {"localhost", "127.0.0.1", "::1", "::ffff:127.0.0.1"}
+        if TABLET_MODE:
+            for ip in list_lan_ips():
+                if ip:
+                    hosts.add(ip.lower())
+            if LAN_IP:
+                hosts.add(LAN_IP.lower())
+        return hosts
+
+    def _host_ok(self) -> bool:
+        raw_host = (self.headers.get("Host") or "").strip()
+        if not raw_host:
+            return True
+        try:
+            parsed_host = (urllib.parse.urlsplit("http://" + raw_host).hostname or "").lower()
+        except Exception:
+            return False
+        return bool(parsed_host and parsed_host in self._allowed_hosts())
+
     def _origin_ok(self) -> bool:
-        origin = self.headers.get("Origin", "")
+        if not self._host_ok():
+            return False
+        origin = (self.headers.get("Origin") or "").strip()
         if not origin:
             return True
-        host = (urllib.parse.urlsplit(origin).hostname or "").lower()
-        if host in ("localhost", "127.0.0.1", "::1"):
+        try:
+            host = (urllib.parse.urlsplit(origin).hostname or "").lower()
+        except Exception:
+            return False
+        return bool(host and host in self._allowed_hosts())
+
+    def _is_allowed_static_path(self, raw_path: str) -> bool:
+        try:
+            decoded = urllib.parse.unquote(urllib.parse.urlsplit(raw_path).path).lstrip("/")
+        except Exception:
+            return False
+        if not decoded or "\\" in decoded:
+            return False
+        parts = [p for p in decoded.split("/") if p]
+        if not parts or any(p == ".." or p.startswith(".") for p in parts):
+            return False
+        if decoded in ALLOWED_ROOT_FILES:
             return True
-        if TABLET_MODE:
-            req_host = (self.headers.get("Host", "").split(":", 1)[0] or "").lower()
-            return host == LAN_IP.lower() or (req_host and host == req_host)
+        if decoded.startswith(ALLOWED_STATIC_PREFIXES):
+            return Path(decoded).suffix.lower() in ALLOWED_STATIC_EXTS
         return False
 
     def __init__(self, *a, **kw):
@@ -706,7 +1233,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         self.send_header("Accept-Ranges", "bytes")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "SAMEORIGIN")
+        self.send_header("Referrer-Policy", "no-referrer")
         super().end_headers()
+
+    def list_directory(self, path):
+        self.send_error(403, "Listing interdit")
+        return None
 
     def log_message(self, fmt, *args):
         if "--verbeux" in sys.argv:
@@ -730,17 +1264,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return super().translate_path(path)
 
     def handle_sse(self):
-        self.wfile.write(
-            b"HTTP/1.1 200 OK\r\n"
-            b"Content-Type: text/event-stream\r\n"
-            b"Cache-Control: no-store\r\n"
-            b"Connection: keep-alive\r\n\r\n"
-        )
-        self.wfile.flush()
+        is_remote = not self._is_local_client()
+        cip = self.client_address[0] if self.client_address else ""
         q: queue.Queue = queue.Queue(maxsize=200)
         with SSE_LOCK:
+            if is_remote and len(SSE_REMOTE) >= MAX_REMOTE_SSE:
+                return self.send_json({"ok": False, "error": "Trop d'écrans distants connectés"}, 429)
             SSE_CLIENTS.append(q)
+            if is_remote:
+                SSE_REMOTE[q] = cip
         try:
+            if getattr(self, "connection", None) is not None:
+                self.connection.settimeout(25)
+            self.wfile.write(
+                b"HTTP/1.1 200 OK\r\n"
+                b"Content-Type: text/event-stream\r\n"
+                b"Cache-Control: no-store\r\n"
+                b"X-Content-Type-Options: nosniff\r\n"
+                b"Connection: keep-alive\r\n\r\n"
+            )
+            self.wfile.flush()
+            if is_remote:
+                WIFI_MANAGER._broadcast_status()
             self.wfile.write(b": ok\n\n")
             self.wfile.flush()
             while True:
@@ -748,23 +1293,52 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     chunk = q.get(timeout=20)
                 except queue.Empty:
                     chunk = b": ping\n\n"
+                if chunk is None:
+                    break
                 self.wfile.write(chunk)
                 self.wfile.flush()
-        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.timeout, OSError):
             pass
         finally:
+            was_rem = False
             with SSE_LOCK:
                 if q in SSE_CLIENTS:
                     SSE_CLIENTS.remove(q)
+                was_rem = SSE_REMOTE.pop(q, None) is not None
+            if was_rem:
+                WIFI_MANAGER._broadcast_status()
 
     def do_GET(self):
+        if not self._host_ok():
+            return self.send_json({"ok": False, "error": "Hôte non autorisé"}, 403)
         parsed = urllib.parse.urlsplit(self.path)
+        if parsed.path in ("", "/"):
+            self.send_response(302)
+            self.send_header("Location", "/dock.html")
+            self.end_headers()
+            return
         if parsed.path == "/api/events":
             return self.handle_sse()
         if parsed.path == "/api/state":
             return self.send_json(load_state())
         if parsed.path == "/api/visuels":
             return self.send_json(load_custom_visuels())
+        if parsed.path == "/api/fonts":
+            return self.send_json(load_custom_fonts())
+        if parsed.path.startswith("/fonts_custom/"):
+            fname = Path(urllib.parse.unquote(parsed.path[14:])).name
+            root_f = FONTS_DIR.resolve()
+            p = (FONTS_DIR / fname).resolve()
+            if not fname or not p.is_relative_to(root_f) or not p.is_file():
+                return self.send_error(404)
+            data = p.read_bytes()
+            _, ctype = _detect_font_format(data)
+            self.send_response(200)
+            self.send_header("Content-Type", ctype or "application/octet-stream")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
         if parsed.path.startswith("/visuels_custom/"):
             fname = Path(urllib.parse.unquote(parsed.path[16:])).name
             p = CUSTOM_VIS_DIR / fname
@@ -784,20 +1358,27 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not key or not p.is_file():
                 return self.send_error(404)
             data = p.read_bytes()
-            ctype = "image/png" if data.startswith(b"\x89PNG") else ("image/jpeg" if data.startswith(b"\xff\xd8") else ("image/svg+xml" if b"<svg" in data[:120] else "application/octet-stream"))
+            ctype = _detect_image_mime(data)
             self.send_response(200)
-            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Type", ctype or "application/octet-stream")
             self.send_header("Content-Length", str(len(data)))
+            if not ctype:
+                self.send_header("Content-Disposition", "attachment")
+                self.send_header("Content-Security-Policy", "sandbox")
             self.end_headers()
             self.wfile.write(data)
             return
         if parsed.path == "/bibles/index.json":
             return self.send_json(merged_bible_index())
         if parsed.path == "/api/media":
+            if not self._is_local_client():
+                return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
             cfg = load_config()
             mdir = cfg.get("mediaDir", "")
             return self.send_json({"dir": mdir, "exists": bool(mdir and Path(mdir).is_dir()), "items": scan_media(mdir)})
         if parsed.path == "/api/licence":
+            if not self._is_local_client():
+                return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
             return self.send_json({"app": "MCCS_BROADCAST_PRO", **licence.status()})
         if parsed.path == "/api/obs-scan":
             if not self._is_local_client():
@@ -813,26 +1394,48 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if kind not in ("scenes", "inputs"):
                 kind = "scenes"
             try:
-                width = int((qs.get("width") or ["360"])[0])
+                width = int((qs.get("width") or ["280"])[0])
             except ValueError:
-                width = 360
+                width = 280
+            try:
+                quality = int((qs.get("quality") or ["48"])[0])
+            except ValueError:
+                quality = 48
+            try:
+                ttl_ms = int((qs.get("ttl") or ["140"])[0])
+            except ValueError:
+                ttl_ms = 140
             raw_t = (qs.get("targets") or [""])[0]
             targets = [t.strip() for t in raw_t.split("|") if t.strip()] if raw_t else None
-            return self.send_json(OBS_BRIDGE.get_multiview(targets=targets, width=width, kind=kind))
+            return self.send_json(
+                OBS_BRIDGE.get_multiview(
+                    targets=targets,
+                    width=width,
+                    kind=kind,
+                    quality=quality,
+                    max_age=ttl_ms / 1000.0,
+                )
+            )
         if parsed.path == "/api/session":
             is_loc = self._is_local_client()
             role = "operator" if is_loc else ("tablet" if self._has_tablet_token() else "readonly")
+            wifi = WIFI_MANAGER.status(include_token=is_loc)
             port = int(getattr(self.server, "server_port", 8800))
             out = {
                 "role": role,
-                "tabletMode": TABLET_MODE,
+                "tabletMode": bool(wifi.get("enabled")),
                 "obs": OBS_BRIDGE.public_status(),
-                "networkOverlayUrl": f"http://{LAN_IP}:{port}/overlay.html?target=live",
+                "networkOverlayUrl": f"http://{wifi.get('ip') or LAN_IP}:{port}/overlay.html?target=live",
+                "wifi": wifi,
             }
-            if is_loc and TABLET_MODE and TABLET_TOKEN:
-                out["tabletUrl"] = f"http://{LAN_IP}:{port}/dock.html#{TABLET_TOKEN}"
+            if is_loc and wifi.get("urls", {}).get("tablet"):
+                out["tabletUrl"] = wifi["urls"]["tablet"]
             return self.send_json(out)
+        if parsed.path == "/api/wifi-share":
+            return self.send_json(WIFI_MANAGER.status(include_token=self._is_local_client()))
         if parsed.path == "/api/output-status":
+            if not self._is_local_client():
+                return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
             cfg = load_config()
             bg = str(cfg.get("outputBg") or "black")
             if bg not in ("black", "green", "blue", "theme"):
@@ -854,8 +1457,16 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                     pass
             return self.send_json(base)
         if parsed.path == "/api/yt-status":
+            if not self._is_local_client():
+                return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
             return self.send_json(youtube_lyrics.capabilities())
+        if parsed.path == "/api/yt-live":
+            if not self._is_local_client():
+                return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
+            return self.send_json({"ok": True, **YT_LIVE.status()})
         if parsed.path.startswith("/api/yt-audio/"):
+            if not self._is_local_client():
+                return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
             fname = Path(urllib.parse.unquote(parsed.path[14:])).name
             root_yt = YT_CACHE_DIR.resolve()
             p = (YT_CACHE_DIR / fname).resolve()
@@ -871,6 +1482,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return
         if parsed.path.startswith("/media/"):
             return self.serve_media(urllib.parse.unquote(parsed.path[7:]))
+        if not self._is_allowed_static_path(self.path):
+            return self.send_error(403, "Accès refusé")
         return super().do_GET()
 
     def do_DELETE(self):
@@ -898,13 +1511,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             save_custom_visuels(kept)
             broadcast_sse({"t": "visuels"})
             return self.send_json({"ok": True})
+        if parsed.path.startswith("/api/font/"):
+            fid = re.sub(r"[^a-zA-Z0-9_-]", "", parsed.path[10:])
+            items = load_custom_fonts()
+            kept = []
+            for it in items:
+                if it.get("id") == fid:
+                    fp = FONTS_DIR / Path(it.get("file", "")).name
+                    if fp.is_file():
+                        fp.unlink()
+                else:
+                    kept.append(it)
+            save_custom_fonts(kept)
+            broadcast_sse({"t": "fonts"})
+            return self.send_json({"ok": True})
         return self.send_json({"error": "Endpoint inconnu"}, 404)
 
     def do_POST(self):
-        if not self._origin_ok():
+        if not self._host_ok() or not self._origin_ok():
             return self.send_json({"ok": False, "error": "Origine non autorisée"}, 403)
         parsed = urllib.parse.urlsplit(self.path)
-        n = int(self.headers.get("Content-Length", "0") or 0)
+        try:
+            n = int(self.headers.get("Content-Length", "0") or 0)
+        except ValueError:
+            return self.send_json({"ok": False, "error": "Content-Length invalide"}, 400)
+        if n < 0:
+            return self.send_json({"ok": False, "error": "Content-Length négatif"}, 400)
         if parsed.path == "/api/propose":
             if not (self._is_local_client() or self._has_tablet_token()):
                 return self.send_json({"ok": False, "error": "Jeton tablette requis"}, 403)
@@ -915,12 +1547,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 body_p = json.loads(raw_p.decode("utf-8"))
             except Exception:
                 return self.send_json({"ok": False, "error": "JSON invalide"}, 400)
-            payload = body_p.get("payload")
-            if not isinstance(payload, dict) or not payload.get("kind"):
+            payload = _sanitize_proposal_payload(body_p.get("payload") if isinstance(body_p, dict) else None)
+            if payload is None:
                 return self.send_json({"ok": False, "error": "Proposition invalide"}, 400)
             prop = {
                 "id": "pr_" + os.urandom(4).hex(),
-                "kind": str(payload.get("kind") or ""),
+                "kind": payload["kind"],
                 "label": str(body_p.get("label") or payload.get("ref") or payload.get("title") or "Proposition")[:120],
                 "payload": payload,
                 "from": str(body_p.get("from") or self.client_address[0])[:40],
@@ -934,6 +1566,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if parsed.path.startswith("/api/logo/") or parsed.path == "/api/visuel":
             if n > MAX_IMAGE_BYTES:
                 return self.send_json({"ok": False, "error": "Image trop volumineuse (max 25 Mo)"}, 413)
+        elif parsed.path == "/api/font":
+            if n > MAX_FONT_BYTES:
+                return self.send_json({"ok": False, "error": "Police trop volumineuse (max 10 Mo)"}, 413)
         elif parsed.path == "/api/import-bib":
             if n > MAX_BIB_BYTES:
                 return self.send_json({"ok": False, "error": "Fichier .bib trop volumineux (max 50 Mo)"}, 413)
@@ -943,8 +1578,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             key = re.sub(r"[^a-z0-9_-]", "", parsed.path[10:].lower())
             if not key or n <= 0:
                 return self.send_json({"ok": False}, 400)
+            img_data = self.rfile.read(n)
+            if not _detect_image_mime(img_data):
+                return self.send_json({"ok": False, "error": "Format image non supporté (PNG, JPEG, WebP ou GIF requis)"}, 400)
             LOGOS_DIR.mkdir(parents=True, exist_ok=True)
-            (LOGOS_DIR / key).write_bytes(self.rfile.read(n))
+            (LOGOS_DIR / key).write_bytes(img_data)
             broadcast_sse({"t": "logos"})
             return self.send_json({"ok": True})
 
@@ -965,6 +1603,32 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             save_custom_visuels(items)
             broadcast_sse({"t": "visuels"})
             return self.send_json({"ok": True, "item": entry})
+
+        if parsed.path == "/api/font":
+            if n <= 0:
+                return self.send_json({"ok": False, "error": "Fichier vide"}, 400)
+            orig = Path(urllib.parse.unquote(self.headers.get("X-Filename", "police.ttf"))).name
+            fdata = self.rfile.read(n)
+            ext, _ = _detect_font_format(fdata)
+            if not ext:
+                return self.send_json({"ok": False, "error": "Format de police non supporté (.ttf, .otf, .woff ou .woff2 requis)"}, 400)
+            stem = re.sub(r"[^a-zA-Z0-9_-]", "_", Path(orig).stem)[:28].strip("_") or "police"
+            fid = "cf_" + stem + "_" + os.urandom(3).hex()
+            FONTS_DIR.mkdir(parents=True, exist_ok=True)
+            cname = f"{fid}{ext}"
+            (FONTS_DIR / cname).write_bytes(fdata)
+            items = load_custom_fonts()
+            entry = {
+                "id": fid,
+                "name": Path(orig).stem[:40] or "Police personnalisée",
+                "family": "MCCSFont_" + fid,
+                "file": cname,
+                "url": "/fonts_custom/" + urllib.parse.quote(cname),
+            }
+            items.append(entry)
+            save_custom_fonts(items)
+            broadcast_sse({"t": "fonts"})
+            return self.send_json({"ok": True, "font": entry})
 
         if parsed.path == "/api/import-bib":
             if cb is None:
@@ -1016,6 +1680,37 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 return self.send_json({"ok": False, "error": "Scène requise"}, 400)
             ok = OBS_BRIDGE.set_scene(sc)
             return self.send_json({"ok": ok})
+        if parsed.path == "/api/obs-projector":
+            mix = str(body.get("mixType") or "OBS_WEBSOCKET_VIDEO_MIX_TYPE_MULTIVIEW").strip()
+            if mix not in (
+                "OBS_WEBSOCKET_VIDEO_MIX_TYPE_MULTIVIEW",
+                "OBS_WEBSOCKET_VIDEO_MIX_TYPE_PROGRAM",
+                "OBS_WEBSOCKET_VIDEO_MIX_TYPE_PREVIEW",
+            ):
+                mix = "OBS_WEBSOCKET_VIDEO_MIX_TYPE_MULTIVIEW"
+            try:
+                mon = int(body.get("monitorIndex", -1))
+            except (TypeError, ValueError):
+                mon = -1
+            ok = OBS_BRIDGE.open_projector(mix_type=mix, monitor_index=mon)
+            return self.send_json({"ok": ok})
+        if parsed.path == "/api/wifi-share":
+            action = str(body.get("action") or "status").strip().lower()
+            if action == "enable":
+                st = WIFI_MANAGER.enable(ip=body.get("ip"))
+            elif action == "disable":
+                st = WIFI_MANAGER.disable()
+            elif action == "toggle":
+                st = WIFI_MANAGER.disable() if TABLET_MODE else WIFI_MANAGER.enable(ip=body.get("ip"))
+            elif action == "rotate":
+                st = WIFI_MANAGER.rotate_token()
+            elif action == "set_ip":
+                st = WIFI_MANAGER.set_ip(str(body.get("ip") or ""))
+            elif action == "status":
+                st = WIFI_MANAGER.status(include_token=True)
+            else:
+                return self.send_json({"ok": False, "error": "Action Wi-Fi invalide"}, 400)
+            return self.send_json({"ok": not bool(st.get("error")), **st})
         if parsed.path == "/api/shutdown":
             self.send_json({"ok": True})
             threading.Thread(target=self.server.shutdown, daemon=True).start()
@@ -1072,6 +1767,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 mode = "auto"
             res = youtube_lyrics.fetch_youtube_lyrics(url, YT_CACHE_DIR, mode=mode, pref_lang=lang)
             return self.send_json(res, 200 if res.get("ok") else 400)
+        if parsed.path == "/api/yt-live":
+            action = str(body.get("action") or "connect").strip().lower()
+            try:
+                if action == "connect":
+                    src = str(body.get("source") or body.get("url") or "").strip()
+                    st = YT_LIVE.connect(src)
+                elif action == "refresh":
+                    st = YT_LIVE.refresh()
+                elif action == "clear":
+                    st = YT_LIVE.clear_chat()
+                elif action == "disconnect":
+                    st = YT_LIVE.disconnect()
+                else:
+                    return self.send_json({"ok": False, "error": "Action YouTube Live invalide"}, 400)
+                return self.send_json({"ok": True, **st})
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, 400)
         return self.send_json({"error": "Endpoint inconnu"}, 404)
 
     def serve_media(self, rel: str):
@@ -1083,6 +1795,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         target = (root / rel).resolve()
         if not target.is_relative_to(root) or not target.is_file():
             return self.send_error(404)
+        if target.suffix.lower() not in MEDIA_EXTS:
+            return self.send_error(403, "Type de média non autorisé")
         ctype = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
         size = target.stat().st_size
         rng = self.headers.get("Range")
@@ -1130,17 +1844,19 @@ def pick_folder_dialog(initial: str) -> str:
             pass
     if sys.platform.startswith("win") and threading.current_thread() is not threading.main_thread():
         try:
-            init_esc = (initial or "").replace("'", "''")
             ps = (
                 "Add-Type -AssemblyName System.Windows.Forms; "
                 "$d = New-Object System.Windows.Forms.FolderBrowserDialog; "
                 "$d.Description = 'Choisir le dossier des médias / affiches'; "
-                f"if ('{init_esc}' -and (Test-Path '{init_esc}')) {{ $d.SelectedPath = '{init_esc}' }}; "
+                "$init = $env:MCCS_INIT_DIR; "
+                "if ($init -and (Test-Path -LiteralPath $init)) { $d.SelectedPath = $init }; "
                 "if ($d.ShowDialog() -eq 'OK') { [Console]::Out.Write($d.SelectedPath) }"
             )
+            env = dict(os.environ)
+            env["MCCS_INIT_DIR"] = str(initial or "")
             out = subprocess.check_output(
                 ["powershell", "-NoProfile", "-STA", "-Command", ps],
-                creationflags=0x08000000, text=True, timeout=120,
+                creationflags=0x08000000, text=True, timeout=120, env=env,
             ).strip()
             return str(Path(out).resolve()) if out else ""
         except Exception:
@@ -1161,20 +1877,24 @@ def pick_folder_dialog(initial: str) -> str:
 class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
+    request_queue_size = 64
 
 
 def start_server(port=8800, tablet=False):
     global TABLET_MODE, TABLET_TOKEN, LAN_IP
-    TABLET_MODE = bool(tablet)
-    if TABLET_MODE:
-        LAN_IP = detect_lan_ip()
+    TABLET_MODE = False
+    LAN_IP = "127.0.0.1"
+    ips = list_lan_ips()
+    primary_all = bool(tablet and not ips)
+    if primary_all:
+        TABLET_MODE = True
         if not TABLET_TOKEN:
             TABLET_TOKEN = secrets.token_urlsafe(12)
-    else:
-        LAN_IP = "127.0.0.1"
     OBS_BRIDGE.start()
-    bind_host = "0.0.0.0" if TABLET_MODE else "127.0.0.1"
-    return Server((bind_host, port), Handler)
+    bind_host = "0.0.0.0" if primary_all else "127.0.0.1"
+    srv = Server((bind_host, port), Handler)
+    WIFI_MANAGER.configure(srv.server_port, force_enable=bool(tablet), primary_all=primary_all)
+    return srv
 
 
 def main():

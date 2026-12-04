@@ -96,13 +96,23 @@
     const vals = await Promise.all(keys.map(k => MCCS.logoURL(k, { dataURL: true })));
     keys.forEach((k, i) => assets[k] = vals[i]);
     $('logoL').src = assets.fow; $('logoR').src = assets.mccs;
-    $('icons').innerHTML = ['icon1', 'icon2', 'icon3'].map(k => '<img alt="" src="' + assets[k] + '">').join('');
+    const icoBox = $('icons');
+    icoBox.innerHTML = '';
+    ['icon1', 'icon2', 'icon3'].forEach(k => {
+      if (!assets[k]) return;
+      const im = document.createElement('img');
+      im.alt = '';
+      im.src = assets[k];
+      icoBox.appendChild(im);
+    });
     $('bg').style.backgroundImage = assets.bg ? 'url("' + assets.bg + '")' : 'none';
     $('veil').classList.toggle('photo', !!assets.bg);
   }
 
   function render() {
-    MCCS.applyThemeVars($('stage'), MCCS.getTheme());
+    const st = MCCS.getStyle();
+    MCCS.applyThemeVars($('stage'), st.theme);
+    $('stage').style.fontFamily = MCCS.fontStack ? MCCS.fontStack(st) : '';
     const d = data, E = MCCS.esc;
     const o = d.orgLines || [];
     $('org').innerHTML = '<div class="l0">' + E(o[0] || '') + '</div><div class="l1">' + E(o[1] || '') + '</div><div class="l2">' + E(o[2] || '') + '</div><div class="rule"></div>';
@@ -172,6 +182,7 @@
   MCCS.on(m => {
     if (m.t === 'programme') { data = m.data || MCCS.getProgramme(); render(); }
     else if (m.t === 'style') render();
+    else if (m.t === 'fonts' && MCCS.loadCustomFonts) MCCS.loadCustomFonts().then(render);
     else if (m.t === 'logos') loadAssets();
     else if (m.t === 'countdown') { if (m.payload) MCCS.ls.set('mccs.countdown', m.payload); renderCountdown(); }
   });
@@ -184,6 +195,7 @@
   fit();
   (async function boot() {
     await MCCS.loadServerState();
+    if (MCCS.loadCustomFonts) await MCCS.loadCustomFonts();
     data = MCCS.getProgramme();
     render();
     renderCountdown();

@@ -125,6 +125,14 @@ $('btnSongToCd').onclick = () => {
 };
 $('btnDelSong').onclick = async () => { if (Sg.cur && await askConfirm('Supprimer le chant', 'Supprimer le chant « ' + Sg.cur.title + ' » ?')) { await MCCS.idb.del('chants', Sg.cur.id); Sg.cur = null; Sg.units = []; renderUnits(); await loadSongs(); await syncSongsServer(); } };
 $('btnDelAllSongs').onclick = async () => { if (Sg.songs.length && await askConfirm('Vider le recueil', 'Supprimer TOUS les chants (' + Sg.songs.length + ') ?')) { await MCCS.idb.clear('chants'); Sg.cur = null; Sg.units = []; renderUnits(); await loadSongs(); await syncSongsServer(); } };
+if ($('btnSpellSong')) $('btnSpellSong').onclick = () => {
+  const r1 = MCCS.spellcheckFr($('seTitle').value);
+  const r2 = MCCS.spellcheckFr($('seText').value);
+  const n = r1.count + r2.count;
+  $('seTitle').value = r1.text;
+  $('seText').value = r2.text;
+  toast(n ? (n + ' correction(s) orthographique(s) appliquée(s).') : 'Orthographe déjà propre.');
+};
 
 /* --- Extraction / Transcription YouTube & Fichier Audio --- */
 function openTranscribedInEditor(title, lyrics, sourceLabel) {

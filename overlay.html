@@ -21,7 +21,7 @@
   html,body{width:1920px;height:1080px;overflow:hidden;background:transparent}
   body{position:relative;font-family:var(--font);font-weight:800;font-stretch:condensed;color:var(--blanc)}
   /* fond factice UNIQUEMENT pour les moniteurs du dock (?bg=1) afin de visualiser la transparence */
-  body.mock{background:repeating-conic-gradient(#3b3b3b 0 25%,#2d2d2d 0 50%) 0 0/60px 60px}
+  body.mock{background:repeating-conic-gradient(#131724 0 25%,#181e2f 0 50%) 0 0/44px 44px}
   /* modes de sortie directe (?out=1&outBg=black|green|blue|theme) pour Vidéoprojecteur / ATEM */
   html.out-fit{width:100vw;height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center}
   html.out-fit body{flex:none;transform-origin:center center}
@@ -78,6 +78,11 @@
   body.anim-fade .blk{transform:none !important}
   body.anim-zoom .blk{transform:scale(.92)}
   body.anim-zoom .blk.on{transform:none}
+  body.lower-glass #lower .card{background:rgba(10,14,24,.78);backdrop-filter:blur(16px);border:2px solid rgba(255,255,255,.16);border-left:8px solid var(--or);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.55)}
+  body.lower-glass #lower .pill{background:var(--or);color:#0b1022;border:0;border-radius:6px;padding:5px 22px 4px;font-size:26px}
+  body.lower-minimal #lower .card{background:linear-gradient(90deg,rgba(8,10,18,.88) 0%,rgba(8,10,18,.55) 75%,transparent 100%);border:0;border-left:6px solid var(--or);border-radius:4px;box-shadow:none;padding:24px 56px 22px 28px}
+  body.lower-minimal #lower .pill{background:transparent;color:var(--or);border:0;padding:0;left:28px;font-size:26px;letter-spacing:.12em}
+  body.lower-minimal #lower .wrap{padding-top:24px}
   body.pos-top #grad{top:0;bottom:auto;background:linear-gradient(to bottom,rgba(var(--roi1-rgb),.85) 0%,rgba(var(--roi1-rgb),.35) 65%,transparent 100%)}
   body.pos-top #verse{top:var(--v-y,64px);bottom:auto}
   body.pos-top #song{top:70px;bottom:auto}
@@ -101,7 +106,8 @@
   #layersBack,#layersFront{position:absolute;inset:0;width:1920px;height:1080px;pointer-events:none;overflow:hidden}
   #layersBack{z-index:2}
   #layersFront{z-index:5}
-  .lay-item{position:absolute;height:auto;object-fit:contain;pointer-events:none;transition:opacity .2s ease}
+  .lay-item{position:absolute;height:auto;object-fit:contain;pointer-events:none;transition:opacity .28s ease}
+  .lay-item.masked-by-lower{opacity:0 !important}
 
   /* ---------- Visuels PNG 16:9 transparents (badges + logo coin permanent) ---------- */
   img.ovr{position:absolute;inset:0;width:1920px;height:1080px;object-fit:contain;pointer-events:none}
@@ -222,7 +228,10 @@
     style = MCCS.getStyle();
     const th = MCCS.applyThemeVars(document.documentElement, style.theme);
     const r = document.documentElement.style;
-    r.setProperty('--font', FONTS[style.fontFamily] || FONTS.condensed);
+    r.setProperty('--font', MCCS.fontStack ? MCCS.fontStack(style) : (FONTS[style.fontFamily] || FONTS.condensed));
+    document.body.classList.remove('lower-glass', 'lower-minimal');
+    if (style.lowerStyle === 'glass') document.body.classList.add('lower-glass');
+    else if (style.lowerStyle === 'minimal') document.body.classList.add('lower-minimal');
     r.setProperty('--ref-color', style.refColor === 'blanc' ? th.blanc : th.or);
     r.setProperty('--verse-align', style.verseAlign === 'center' ? 'center' : 'left');
     r.setProperty('--song-align', style.songAlign === 'left' ? 'left' : 'center');
@@ -244,6 +253,7 @@
     else if (style.animStyle === 'zoom') document.body.classList.add('anim-zoom');
     syncVerseBg();
     if (current) render(current, true);
+    syncLowerLayerMask();
   }
   let verseBgTok = 0;
   async function syncVerseBg() {
@@ -273,6 +283,7 @@
     Object.values(els).forEach(e => { if (e.classList.contains('on')) was = true; e.classList.remove('on'); });
     $('grad').classList.remove('on');
     if ($('verseBg') && !style.verseBgAlways) $('verseBg').classList.remove('on');
+    syncLowerLayerMask();
     return was;
   }
 
@@ -329,7 +340,7 @@
       (p.versions || []).forEach(v => {
         const nums = style.showVerseNumbers && v.parts.length > 1;
         h += '<p class="v">' + (tagOn ? '<span class="tag">[' + MCCS.esc(v.abbr) + ']</span>' : '') +
-          v.parts.map(pt => (nums ? '<sup>' + pt.n + '</sup>' : '') + MCCS.esc(pt.t)).join(' ') + '</p>';
+          v.parts.map(pt => (nums ? '<sup>' + MCCS.esc(pt.n) + '</sup>' : '') + MCCS.esc(pt.t)).join(' ') + '</p>';
       });
       e.innerHTML = h;
       const maxH = Math.max(80, Math.min(900, Number(style.verseMaxH || 560)));
@@ -366,8 +377,18 @@
       const mode = p.logo || style.logoMode, keys = mode === 'both' ? ['fow', 'mccs'] : (mode === 'none' ? [] : [mode]);
       const imgs = await Promise.all(keys.map(logo));
       if (my !== token) return;
-      e.querySelector('.logos').innerHTML = imgs.map(u => '<img alt="" src="' + u + '">').join('');
+      const logoBox = e.querySelector('.logos');
+      logoBox.innerHTML = '';
+      imgs.forEach(u => {
+        if (!u) return;
+        const im = document.createElement('img');
+        im.alt = '';
+        im.src = u;
+        logoBox.appendChild(im);
+      });
       showEl(e);
+      syncLowerLayerMask();
+      requestAnimationFrame(syncLowerLayerMask);
       const secs = p.autoHide != null ? p.autoHide : style.autoHide;
       if (secs > 0) {
         const left = p.at ? Math.max(0, secs * 1000 - (Date.now() - p.at)) : secs * 1000;
@@ -455,20 +476,50 @@
         el.dataset.src = url;
         el.src = url;
       }
-      el.style.left = Math.max(-50, Math.min(120, Number(item.x) || 0)) + '%';
-      el.style.top = Math.max(-50, Math.min(120, Number(item.y) || 0)) + '%';
-      el.style.width = Math.max(2, Math.min(150, Number(item.w) || 20)) + '%';
+      const px = Math.max(-50, Math.min(120, Number(item.x) || 0));
+      const py = Math.max(-50, Math.min(120, Number(item.y) || 0));
+      const pw = Math.max(2, Math.min(150, Number(item.w) || 20));
+      el.dataset.x = String(px);
+      el.dataset.y = String(py);
+      el.dataset.w = String(pw);
+      el.style.left = px + '%';
+      el.style.top = py + '%';
+      el.style.width = pw + '%';
       el.style.opacity = Math.max(0.05, Math.min(1, (item.opacity != null ? Number(item.opacity) : 100) / 100));
       el.style.zIndex = String(idx + 1);
       const targetBox = item.behind === false ? front : back;
       targetBox.appendChild(el);
     });
     byId.forEach((el, id) => { if (!keep.has(id)) el.remove(); });
+    syncLowerLayerMask();
+  }
+
+  function syncLowerLayerMask() {
+    const back = $('layersBack'), front = $('layersFront');
+    if (!back || !front || !els.lower) return;
+    const active = els.lower.classList.contains('on');
+    const isTop = document.body.classList.contains('pos-top');
+    const lLeft = 50;
+    const lRight = 70 + Math.max(640, els.lower.offsetWidth || 900) + 20;
+    const lTop = isTop ? 50 : 680;
+    const lBottom = isTop ? 400 : 1040;
+    [back, front].forEach(c => c.querySelectorAll('.lay-item').forEach(el => {
+      if (!active) { el.classList.remove('masked-by-lower'); return; }
+      const x = Number(el.dataset.x || 0), y = Number(el.dataset.y || 0), w = Number(el.dataset.w || 20);
+      if (w >= 80 && x <= 10 && y <= 10) { el.classList.remove('masked-by-lower'); return; }
+      const inZone = isTop ? (x < 58 && y < 45) : (x < 58 && y >= 45);
+      const lw = (w / 100) * 1920;
+      const left = (x / 100) * 1920, top = (y / 100) * 1080;
+      const lh = el.offsetHeight > 0 ? el.offsetHeight : 0;
+      const overlaps = lh > 0 && (left + lw) > lLeft && left < lRight && (top + lh) > lTop && top < lBottom;
+      el.classList.toggle('masked-by-lower', !!(inZone || overlaps));
+    }));
   }
 
   /* ---------- Messages ---------- */
   MCCS.on(m => {
     if (m.t === 'style') return applyStyle();
+    if (m.t === 'fonts' && MCCS.loadCustomFonts) return MCCS.loadCustomFonts().then(applyStyle);
     if (m.t === 'licence') return checkDemo();
     if (m.t === 'logos') { Object.keys(logoCache).forEach(k => delete logoCache[k]); return current && render(current, true); }
     if (m.t === 'corner') return renderCorner(m.payload);
@@ -490,12 +541,14 @@
       const qrEl = e.querySelector('.qr');
       if (current.qr && window.MCCS_QR) { qrEl.src = MCCS_QR.toDataURL(current.qr, '#141A5E', '#FFFFFF'); qrEl.classList.add('on'); }
       else { qrEl.classList.remove('on'); qrEl.removeAttribute('src'); }
+      syncLowerLayerMask();
     }
     else if (m.t === 'clear') { token++; hideAll(); current = null; syncTickerVis(); }
   });
 
   (async function boot() {
     await MCCS.loadServerState();
+    if (MCCS.loadCustomFonts) await MCCS.loadCustomFonts();
     applyStyle();
     if (OUT_MODE) {
       try { const os = await (await fetch('/api/output-status', { cache: 'no-store' })).json(); if (os && os.bg) applyOutBg(os.bg); } catch (e) {}

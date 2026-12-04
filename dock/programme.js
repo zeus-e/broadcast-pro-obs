@@ -16,7 +16,7 @@ function renderDays() {
   const box = $('pgDays'); box.innerHTML = '';
   PG.days.forEach((d, i) => {
     const r = document.createElement('div'); r.className = 'dayrow';
-    r.innerHTML = '<input data-f="day" placeholder="Jour"><input data-f="title" placeholder="Événement"><input data-f="time" placeholder="Horaire">' +
+    r.innerHTML = '<input data-f="day" placeholder="Jour" spellcheck="true" lang="fr"><input data-f="title" placeholder="Événement" spellcheck="true" lang="fr"><input data-f="time" placeholder="Horaire">' +
       '<div class="ctl"><button class="sm" data-a="up">↑</button><button class="sm" data-a="dn">↓</button><button class="sm stop" data-a="rm">✕</button></div>';
     r.querySelectorAll('input').forEach(inp => { inp.value = d[inp.dataset.f] || ''; inp.oninput = () => { d[inp.dataset.f] = inp.value; pushPG(); }; });
     r.querySelector('[data-a=up]').onclick = () => { if (i > 0) { [PG.days[i - 1], PG.days[i]] = [PG.days[i], PG.days[i - 1]]; pushPG(); renderDays(); } };
@@ -27,6 +27,16 @@ function renderDays() {
 }
 $('pgAdd').onclick = () => { PG.days.push({ id: MCCS.uid(), day: 'JOUR', title: 'ÉVÉNEMENT', time: '' }); pushPG(); renderDays(); };
 $('pgReset').onclick = async () => { if (await askConfirm('Réinitialiser le programme', 'Rétablir le programme d\'origine ?')) { PG = MCCS.clone(MCCS.DEFAULT_PROGRAMME); initPG(); pushPG(); } };
+if ($('btnSpellPg')) $('btnSpellPg').onclick = () => {
+  let n = 0;
+  PG.orgLines = (PG.orgLines || []).map(x => { const r = MCCS.spellcheckFr(x); n += r.count; return r.text; });
+  ['title', 'theme', 'address'].forEach(k => { const r = MCCS.spellcheckFr(PG[k]); n += r.count; PG[k] = r.text; });
+  (PG.days || []).forEach(d => {
+    ['day', 'title'].forEach(f => { const r = MCCS.spellcheckFr(d[f]); n += r.count; d[f] = r.text; });
+  });
+  initPG(); pushPG();
+  toast(n ? (n + ' correction(s) appliquée(s) au programme.') : 'Orthographe du programme déjà propre.');
+};
 function initPG() {
   [0, 1, 2].forEach(i => bindPG('pgOrg' + i, () => PG.orgLines[i] || '', v => { PG.orgLines[i] = v; }));
   bindPG('pgTitle', () => PG.title, v => PG.title = v);

@@ -4,7 +4,7 @@
 /* =====================================================================
    1. PAROLE (BIBLE)
    ===================================================================== */
-const B = { list: [], data: {}, fts: null, ftsFor: null };
+const B = { list: [], data: {}, fts: null, ftsFor: null, ftsGen: 0 };
 const P = { id: 0, ch: 0, a: 0, b: 0 };
 const bibleMeta = code => B.list.find(x => x.code === code);
 
@@ -311,6 +311,34 @@ async function stepVerse(dir) {
   await openPassage(P.id, ch, v, v);
 }
 
+async function ensureBibleFts(code, b1) {
+  if (B.ftsFor === code && Array.isArray(B.fts)) return true;
+  const gen = ++B.ftsGen;
+  const out = [];
+  let count = 0;
+  for (const bk in b1.verses) {
+    const bNum = +bk;
+    const chs = b1.verses[bk];
+    for (const c in chs) {
+      const cNum = +c;
+      const vs = chs[c];
+      for (const v in vs) {
+        const txt = vs[v];
+        out.push({ b: bNum, c: cNum, v: +v, t: txt, n: norm(txt) });
+        if (++count % 1500 === 0) {
+          if (count === 1500 && $('refMsg')) $('refMsg').textContent = 'Indexation recherche…';
+          await new Promise(r => setTimeout(r, 0));
+          if (B.ftsGen !== gen || S.bibleV1 !== code) return false;
+        }
+      }
+    }
+  }
+  if (B.ftsGen !== gen || S.bibleV1 !== code) return false;
+  B.fts = out;
+  B.ftsFor = code;
+  return true;
+}
+
 /* recherche : référence puis plein texte */
 async function runSearch(q) {
   q = q.trim(); if (!q) { $('results').style.display = 'none'; return false; }
@@ -319,12 +347,10 @@ async function runSearch(q) {
     $('results').style.display = 'none';
     return openPassage(ref.id, ref.chapter, ref.v1, ref.v2);
   }
-  const b1 = await getBible(S.bibleV1); if (!b1) { $('refMsg').textContent = 'Aucune Bible chargée.'; return false; }
-  if (B.ftsFor !== S.bibleV1) {
-    B.fts = [];
-    for (const bk in b1.verses) for (const c in b1.verses[bk]) for (const v in b1.verses[bk][c]) B.fts.push({ b: +bk, c: +c, v: +v, t: b1.verses[bk][c][v], n: norm(b1.verses[bk][c][v]) });
-    B.ftsFor = S.bibleV1;
-  }
+  const code = S.bibleV1;
+  const b1 = await getBible(code); if (!b1) { $('refMsg').textContent = 'Aucune Bible chargée.'; return false; }
+  const okFts = await ensureBibleFts(code, b1);
+  if (!okFts || ($('refInput') && $('refInput').value.trim() !== q)) return false;
   const toks = norm(q).split(' ').filter(t => t.length > 1);
   if (!toks.length) return false;
   const res = B.fts.filter(r => toks.every(t => r.n.includes(t))), shown = res.slice(0, 120);

@@ -109,6 +109,7 @@ def main():
             "--hidden-import", "tabulate",
             "--hidden-import", "pystray._win32",
             "--hidden-import", "webview.platforms.edgechromium",
+            "--hidden-import", "youtube_live",
             "--hidden-import", "youtube_lyrics",
             "--collect-submodules", "yt_dlp",
         ]

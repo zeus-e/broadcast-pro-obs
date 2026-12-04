@@ -51,9 +51,13 @@ jobs:
       - name: Run unit tests
         run: |
           python -m unittest tests/test_obs_analyzer.py -v
+          python -m unittest tests/test_wifi_share.py -v
+          python -m unittest tests/test_security.py -v
           python tests/test_bibleshow.py
           python tests/test_youtube_lyrics.py
+          python -m unittest tests/test_youtube_live.py -v
           node tests/test_refs.js
+          node tests/bench_frontend.js
 
       - name: Build unsigned PyInstaller bundle
         run: python build_release.py --no-setup

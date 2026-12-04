@@ -97,11 +97,22 @@ $('btnCdAddScene').onclick = () => {
 
 /* ---------- Client OBS WebSocket v5 (pur JS + WebCrypto SHA-256) ---------- */
 const ObsWS = { ws: null, connected: false, scenes: [], current: '', reqId: 0, manualClose: false };
-let obsCfg = MCCS.ls.get('mccs.obsWs', { url: 'ws://127.0.0.1:4455', pass: '', auto: false });
+const _obsRaw = MCCS.ls.get('mccs.obsWs', { url: 'ws://127.0.0.1:4455', auto: false });
+let _obsSessPass = '';
+try {
+  _obsSessPass = sessionStorage.getItem('mccs.obsWsPass') || _obsRaw.pass || '';
+  if (_obsRaw.pass) { sessionStorage.setItem('mccs.obsWsPass', _obsSessPass); delete _obsRaw.pass; MCCS.ls.set('mccs.obsWs', _obsRaw); }
+} catch (e) {}
+let obsCfg = { url: _obsRaw.url || 'ws://127.0.0.1:4455', pass: _obsSessPass, auto: !!_obsRaw.auto };
 
 function saveObsCfg() {
-  obsCfg = { url: ($('obsWsUrl').value || 'ws://127.0.0.1:4455').trim(), pass: $('obsWsPass').value || '', auto: !!$('chkObsAuto').checked };
-  MCCS.ls.set('mccs.obsWs', obsCfg);
+  const pass = $('obsWsPass').value || '';
+  obsCfg = { url: ($('obsWsUrl').value || 'ws://127.0.0.1:4455').trim(), pass, auto: !!$('chkObsAuto').checked };
+  MCCS.ls.set('mccs.obsWs', { url: obsCfg.url, auto: obsCfg.auto });
+  try {
+    if (pass) sessionStorage.setItem('mccs.obsWsPass', pass);
+    else sessionStorage.removeItem('mccs.obsWsPass');
+  } catch (e) {}
 }
 function setObsBadge(txt, cls) {
   const b = $('obsWsBadge'); b.textContent = txt; b.className = 'fix badge' + (cls ? ' ' + cls : '');
@@ -137,6 +148,7 @@ function applyObsBridge(d) {
   $('obsStrBadge').className = 'badge' + (d.streaming ? ' err' : '');
   $('obsRecBadge').textContent = d.recording ? ('REC ' + (d.recordTimecode || '')) : 'REC OFF';
   $('obsRecBadge').className = 'badge' + (d.recording ? ' err' : '');
+  if (typeof updateObsLiveHealth === 'function') updateObsLiveHealth(d);
   renderObsScenes();
 }
 function sha256BytesFallback(bytes) {
@@ -283,7 +295,14 @@ function setMultiviewOpen(open) {
   }
 }
 
-function renderMultiviewData(d) {
+function getMvProfile(rate) {
+  if (rate <= 130) return { width: 240, quality: 42, ttl: 70 };
+  if (rate <= 220) return { width: 280, quality: 48, ttl: 120 };
+  if (rate <= 500) return { width: 340, quality: 55, ttl: 240 };
+  return { width: 360, quality: 62, ttl: 650 };
+}
+
+function renderMultiviewData(d, elapsedMs = 0) {
   const grid = $('mvGrid'), stat = $('mvStatus');
   if (!grid || !stat) return;
   if (!d || !d.connected) {
@@ -308,7 +327,8 @@ function renderMultiviewData(d) {
   stat.textContent = (MV.kind === 'inputs'
     ? items.length + ' source(s) vidéo/NDI en direct'
     : items.length + ' scène(s) OBS en direct — cliquez sur une tuile pour passer dessus') +
-    (d.scene ? (' · Actuelle : ' + d.scene) : '');
+    (d.scene ? (' · Actuelle : ' + d.scene) : '') +
+    (elapsedMs > 0 ? (' · latence ' + Math.round(elapsedMs) + ' ms') : '');
 
   const keysSig = items.map(x => MV.kind + ':' + x.name).join('\n');
   if (grid.dataset.sig !== keysSig) {
@@ -328,7 +348,7 @@ function renderMultiviewData(d) {
       tile.querySelector('.mv-foot .mv-sub').textContent = it.sub;
       tile.onclick = () => switchFromMultiview(it.name, d.scenes || []);
       grid.appendChild(tile);
-      MV.tiles.set(it.name, { tile, img, wait: tile.querySelector('.mv-wait'), num: tile.querySelector('.mv-num'), sub: tile.querySelector('.mv-sub'), idx: idx + 1 });
+      MV.tiles.set(it.name, { tile, img, lastSrc: '', wait: tile.querySelector('.mv-wait'), num: tile.querySelector('.mv-num'), sub: tile.querySelector('.mv-sub'), idx: idx + 1 });
     });
   }
 
@@ -340,7 +360,8 @@ function renderMultiviewData(d) {
     slot.num.textContent = isLive ? '● EN DIRECT' : String(slot.idx);
     slot.sub.textContent = MV.kind === 'scenes' ? (isLive ? 'LIVE' : 'Cliquer') : it.sub;
     const src = d.shots && d.shots[it.name];
-    if (src) {
+    if (src && src !== slot.lastSrc) {
+      slot.lastSrc = src;
       slot.img.src = src;
       slot.img.style.display = 'block';
       slot.wait.style.display = 'none';
@@ -377,32 +398,59 @@ async function switchFromMultiview(name, allScenes) {
 }
 
 async function pollMultiview() {
-  if (!MV.open || MV.busy) return;
+  if (!MV.open || MV.busy || document.hidden) return;
+  const rate = +($('mvRate') ? $('mvRate').value : 180);
+  if (rate <= 0) return;
   MV.busy = true;
+  const t0 = performance.now();
   try {
+    const prof = getMvProfile(rate);
     const q = ($('mvSearch') ? $('mvSearch').value : '').trim().toLowerCase();
     const list = MV.kind === 'inputs'
       ? (OBS_SRV.videoInputs || []).map(v => v.name)
       : (OBS_SRV.scenes || []);
     const filtered = q ? list.filter(n => n.toLowerCase().includes(q)) : list;
-    const params = new URLSearchParams({ kind: MV.kind, width: '360' });
+    const params = new URLSearchParams({
+      kind: MV.kind,
+      width: String(prof.width),
+      quality: String(prof.quality),
+      ttl: String(prof.ttl)
+    });
     if (filtered.length) params.set('targets', filtered.slice(0, 20).join('|'));
     const r = await fetch('/api/obs-multiview?' + params.toString(), { cache: 'no-store' });
     if (r.ok) {
       const d = await r.json();
-      renderMultiviewData(d);
+      renderMultiviewData(d, performance.now() - t0);
     }
   } catch (e) {}
   MV.busy = false;
-  if (MV.open) {
-    const rate = +($('mvRate') ? $('mvRate').value : 1500);
-    if (rate > 0) MV.timer = setTimeout(pollMultiview, rate);
+  if (MV.open && !document.hidden) {
+    const nextRate = +($('mvRate') ? $('mvRate').value : 180);
+    if (nextRate > 0) {
+      const elapsed = performance.now() - t0;
+      MV.timer = setTimeout(pollMultiview, Math.max(25, nextRate - elapsed));
+    }
   }
 }
 
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && MV.open) { clearTimeout(MV.timer); pollMultiview(); }
+});
 if ($('btnMultiview')) $('btnMultiview').onclick = () => setMultiviewOpen(!MV.open);
 if ($('btnMvClose')) $('btnMvClose').onclick = () => setMultiviewOpen(false);
 if ($('btnMvPop')) $('btnMvPop').onclick = () => window.open('/multiview.html', 'mccs_multiview', 'width=1180,height=760');
+if ($('btnMvObsNative')) $('btnMvObsNative').onclick = async () => {
+  if (SESSION.role !== 'operator') return;
+  try {
+    const r = await fetch('/api/obs-projector', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mixType: 'OBS_WEBSOCKET_VIDEO_MIX_TYPE_MULTIVIEW', monitorIndex: -1 })
+    });
+    const d = r.ok ? await r.json() : {};
+    toast(d.ok ? 'Vue Multiple OBS 60 FPS ouverte !' : 'Connectez OBS WebSocket (Outils › Paramètres serveur WebSocket).', !d.ok);
+  } catch (e) { toast('Impossible d\'ouvrir le projecteur OBS.', true); }
+};
 if ($('mvSearch')) $('mvSearch').oninput = () => { if (MV.open) { clearTimeout(MV.timer); pollMultiview(); } };
 if ($('mvRate')) $('mvRate').onchange = () => { clearTimeout(MV.timer); if (MV.open && +$('mvRate').value > 0) pollMultiview(); };
 document.querySelectorAll('[data-mvk]').forEach(b => b.onclick = () => {

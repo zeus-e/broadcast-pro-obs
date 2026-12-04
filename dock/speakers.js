@@ -22,6 +22,58 @@ async function loadSpeakers(fromSrv) {
   renderSpeakers();
 }
 const fullName = s => (s.title ? s.title + ' ' : '') + s.name;
+const SPEAKER_TITLES = [
+  { m: 'Pasteur', f: 'Pasteure', v: null },
+  { m: 'Missionnaire International', f: 'Missionnaire Internationale', v: null },
+  { m: 'Missionnaire', f: 'Missionnaire', v: null },
+  { m: 'Frère', f: 'Sœur', v: null },
+  { m: 'Diacre', f: 'Diaconesse', v: null },
+  { m: 'Évangéliste', f: 'Évangéliste', v: null },
+  { m: 'Prophète', f: 'Prophétesse', v: null },
+  { m: 'Apôtre', f: 'Apôtre', v: null },
+  { m: 'Docteur', f: 'Docteure', v: null },
+  { m: 'Ancien', f: 'Ancienne', v: null },
+  { m: 'Invité', f: 'Invitée', v: null },
+  { m: '(sans titre)', f: '(sans titre)', v: '' }
+];
+const GENDERED_ROLES = [
+  ['ORATEUR DU JOUR', 'ORATRICE DU JOUR'],
+  ['MISSIONNAIRE INTERNATIONAL', 'MISSIONNAIRE INTERNATIONALE'],
+  ['MODÉRATEUR', 'MODÉRATRICE'],
+  ['INVITÉ SPÉCIAL', 'INVITÉE SPÉCIALE']
+];
+function inferSpeakerGender(s) {
+  if (s && (s.gender === 'F' || s.gender === 'M')) return s.gender;
+  const t = String((s && s.title) || '').trim();
+  const hitF = SPEAKER_TITLES.find(x => x.m !== x.f && x.f === t);
+  if (hitF) return 'F';
+  return 'M';
+}
+function accordRole(role, gender) {
+  const g = gender === 'F' ? 1 : 0;
+  for (const pair of GENDERED_ROLES) {
+    if (pair[0] === role || pair[1] === role) return pair[g];
+  }
+  return role;
+}
+function renderSpeakerTitleOptions() {
+  const sel = $('spTitle'), gSel = $('spGender');
+  if (!sel || !gSel) return;
+  const isF = gSel.value === 'F';
+  const prevIdx = sel.selectedIndex >= 0 ? sel.selectedIndex : 0;
+  sel.innerHTML = '';
+  SPEAKER_TITLES.forEach(item => {
+    const lbl = isF ? item.f : item.m;
+    const o = document.createElement('option');
+    o.value = item.v !== null ? item.v : lbl;
+    o.textContent = lbl;
+    sel.appendChild(o);
+  });
+  if (prevIdx >= 0 && prevIdx < sel.options.length) sel.selectedIndex = prevIdx;
+}
+if ($('spGender')) $('spGender').onchange = renderSpeakerTitleOptions;
+renderSpeakerTitleOptions();
+
 function renderSpeakers() {
   const box = $('speakers'); box.innerHTML = '';
   if (!speakers.length) box.innerHTML = '<div class="mut">Aucun intervenant enregistré.</div>';
@@ -31,14 +83,24 @@ function renderSpeakers() {
     c.onclick = ev => {
       if (ev.target.tagName === 'I') { MCCS.idb.del('intervenants', s.id).then(async () => { await loadSpeakers(); await syncSpeakersServer(); }); if (curSpeaker === s.id) curSpeaker = null; return; }
       curSpeaker = s.id; MCCS.ls.set('mccs.speaker', curSpeaker); renderSpeakers();
+      const g = inferSpeakerGender(s);
+      const adapted = accordRole(S.speakerRole || 'ORATEUR DU JOUR', g);
+      S.speakerRole = S.presets.orateur.pill = adapted;
+      if ($('spRole') && [...$('spRole').options].some(o => o.value === adapted || o.text === adapted)) $('spRole').value = adapted;
       S.presets.orateur.title = fullName(s); saveS(); renderPresets(); previewPreset('orateur');   // 1 clic : bascule d'orateur en aperçu
     };
     box.appendChild(c);
   });
+  const rb = $('btnRailSpeaker');
+  if (rb) {
+    const cs = speakers.find(x => x.id === curSpeaker);
+    const lbl = rb.querySelector('.lbl');
+    if (lbl) lbl.textContent = cs ? fullName(cs) : 'Bandeau orateur';
+  }
 }
 $('btnAddSpeaker').onclick = async () => {
   const name = $('spName').value.trim(); if (!name) return;
-  const s = { id: MCCS.uid(), title: $('spTitle').value, name };
+  const s = { id: MCCS.uid(), gender: $('spGender') ? $('spGender').value : 'M', title: $('spTitle').value, name };
   await MCCS.idb.put('intervenants', s.id, s); $('spName').value = ''; await loadSpeakers(); await syncSpeakersServer();
 };
 $('spName').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('btnAddSpeaker').click(); } });
@@ -73,7 +135,7 @@ function renderPresets() {
   PRESETS.forEach(([k, label], i) => {
     const p = S.presets[k], d = document.createElement('div'); d.className = 'card';
     d.innerHTML = '<h5>' + (i + 1) + '. ' + E(label) + '</h5>' +
-      '<input data-f="pill" placeholder="Pilule (étiquette)"><input data-f="title" placeholder="Titre / nom" style="margin-top:3px"><input data-f="sub" placeholder="Sous-titre" style="margin-top:3px">' +
+      '<input data-f="pill" placeholder="Pilule (étiquette)" spellcheck="true" lang="fr"><input data-f="title" placeholder="Titre / nom" style="margin-top:3px" spellcheck="true" lang="fr"><input data-f="sub" placeholder="Sous-titre" style="margin-top:3px" spellcheck="true" lang="fr">' +
       '<div class="row"><button class="pri" data-a="prev">👁 Aperçu</button><button class="go" data-a="live">▶ Afficher</button></div>';
     d.querySelectorAll('input').forEach(inp => {
       inp.value = p[inp.dataset.f] || '';
@@ -104,6 +166,20 @@ function previewPreset(k) {
     logo: ST.logoMode, autoHide: ST.autoHide
   });
 }
+if ($('btnSpellPresets')) $('btnSpellPresets').onclick = () => {
+  let n = 0;
+  PRESETS.forEach(([k]) => {
+    const p = S.presets[k];
+    if (!p) return;
+    ['pill', 'title', 'sub'].forEach(f => { const r = MCCS.spellcheckFr(p[f]); n += r.count; p[f] = r.text; });
+  });
+  const rd = MCCS.spellcheckFr(S.donation || '');
+  n += rd.count;
+  S.donation = rd.text;
+  if ($('donation')) $('donation').value = S.donation;
+  saveS(); renderPresets();
+  toast(n ? (n + ' correction(s) appliquée(s) aux bandeaux.') : 'Orthographe des bandeaux déjà propre.');
+};
 
 /* ---------- Visuels PNG (badges & filigrane coin) ---------- */
 let visuels = [], selVis = null, visGen = 0;

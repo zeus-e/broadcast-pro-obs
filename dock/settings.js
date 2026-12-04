@@ -15,10 +15,16 @@ function initStyleUI() {
   $('lgMode').value = ST.logoMode; $('lgHide').value = String(ST.autoHide);
   $('songMode').value = S.songMode = S.songMode || '2';
   $('vFontFamily').value = ST.fontFamily || 'condensed';
+  if ($('vLowerStyle')) {
+    $('vLowerStyle').value = ST.lowerStyle || 'classic';
+    $('vLowerStyle').onchange = () => { ST.lowerStyle = $('vLowerStyle').value; saveStyle(); };
+  }
   $('vOverlayPos').value = ST.overlayPos || 'bottom';
   $('vAnimStyle').value = ST.animStyle || 'slide';
   const op = ST.cardOpacity != null ? ST.cardOpacity : 96;
   $('vCardOp').value = op; $('vOpV').textContent = op;
+  if (MCCS.applyDockAccent) MCCS.applyDockAccent(ST);
+  updateFontPreview();
   $('chkStudioMode').checked = S.studioMode !== false;
   $('chkStudioMode').onchange = () => {
     S.studioMode = $('chkStudioMode').checked;
@@ -44,6 +50,7 @@ function initStyleUI() {
   $('vBgAlways').checked = !!ST.verseBgAlways;
   populateVerseBgSelects();
   bindSel('vFontFamily', 'fontFamily'); bindSel('vOverlayPos', 'overlayPos'); bindSel('vAnimStyle', 'animStyle');
+  $('vFontFamily').onchange = () => { ST.fontFamily = $('vFontFamily').value; saveStyle(); updateFontPreview(); };
   $('vCardOp').oninput = () => { ST.cardOpacity = +$('vCardOp').value; $('vOpV').textContent = ST.cardOpacity; saveStyle(); };
   $('vLeft').oninput = () => { ST.verseLeft = +$('vLeft').value; $('vLeftV').textContent = ST.verseLeft; saveStyle(); };
   $('vRight').oninput = () => { ST.verseRight = +$('vRight').value; $('vRightV').textContent = ST.verseRight; saveStyle(); };
@@ -308,7 +315,77 @@ $('obSave').onclick = async () => {
   toast('Identité, thème et logos enregistrés !');
 };
 
-/* ---------- Thème & Marque Blanche ---------- */
+/* ---------- Typographie, Calligraphie & Polices importées ---------- */
+function updateFontPreview() {
+  const box = $('fontPreviewBox');
+  if (!box) return;
+  const th = (ST && ST.theme) || MCCS.PALETTE;
+  box.style.fontFamily = MCCS.fontStack ? MCCS.fontStack(ST) : '';
+  box.style.background = 'linear-gradient(135deg,' + (th.nuit || '#141A5E') + ',' + (th.roi1 || '#0B1D6E') + ')';
+  box.style.color = th.blanc || '#FFFFFF';
+}
+
+async function loadCustomFontsUI() {
+  const list = MCCS.loadCustomFonts ? await MCCS.loadCustomFonts() : [];
+  const grp = $('optCustomFonts'), box = $('customFontList');
+  if (grp) {
+    grp.innerHTML = '';
+    list.forEach(f => {
+      const o = document.createElement('option');
+      o.value = 'custom:' + f.family;
+      o.textContent = f.name + ' (importée)';
+      grp.appendChild(o);
+    });
+    if ($('vFontFamily')) {
+      const wanted = ST.fontFamily || 'condensed';
+      if ([...$('vFontFamily').options].some(o => o.value === wanted)) $('vFontFamily').value = wanted;
+    }
+  }
+  if (box) {
+    box.innerHTML = '';
+    list.forEach(f => {
+      const chip = document.createElement('span');
+      chip.className = 'cfont-chip';
+      const nm = document.createElement('span');
+      nm.textContent = f.name;
+      const del = document.createElement('button');
+      del.type = 'button';
+      del.title = 'Supprimer cette police';
+      del.textContent = '✕';
+      del.onclick = async () => {
+        await fetch('/api/font/' + encodeURIComponent(f.id), { method: 'DELETE' });
+        if (ST.fontFamily === 'custom:' + f.family) { ST.fontFamily = 'condensed'; saveStyle(); }
+        await loadCustomFontsUI();
+        updateFontPreview();
+        toast('Police supprimée.');
+      };
+      chip.appendChild(nm); chip.appendChild(del);
+      box.appendChild(chip);
+    });
+  }
+  updateFontPreview();
+}
+
+if ($('btnImportFont')) $('btnImportFont').onclick = () => { if ($('fileCustomFont')) $('fileCustomFont').click(); };
+if ($('fileCustomFont')) $('fileCustomFont').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try {
+    const r = await fetch('/api/font', {
+      method: 'POST',
+      headers: { 'X-Filename': encodeURIComponent(f.name) },
+      body: f
+    });
+    const d = await r.json();
+    if (!r.ok || !d.ok) { toast(d.error || 'Import de police refusé.', true); return; }
+    ST.fontFamily = 'custom:' + d.font.family;
+    saveStyle();
+    await loadCustomFontsUI();
+    toast('Police importée et activée : ' + d.font.name);
+  } catch (err) { toast('Import impossible : ' + err.message, true); }
+};
+
+/* ---------- Thème, Couleurs libres & Marque Blanche ---------- */
 function initThemeUI() {
   const sel = $('selTheme');
   sel.innerHTML = Object.entries(MCCS.THEME_PRESETS).map(([k, v]) => '<option value="' + k + '">' + E(v.label) + '</option>').join('') + '<option value="custom">Personnalisé</option>';
@@ -316,8 +393,42 @@ function initThemeUI() {
     const th = ST.theme || MCCS.PALETTE;
     sel.value = ST.themeId || 'mccs';
     ['nuit', 'roi1', 'roi2', 'indigo', 'or', 'blanc'].forEach(k => { $('th_' + k).value = th[k] || MCCS.PALETTE[k]; });
+    if ($('thFreeMain')) $('thFreeMain').value = th.nuit || '#141A5E';
+    if ($('thFreeMainHex')) $('thFreeMainHex').value = (th.nuit || '#141A5E').toUpperCase();
+    if ($('thFreeAcc')) $('thFreeAcc').value = th.or || '#F5D033';
+    if ($('thFreeAccHex')) $('thFreeAccHex').value = (th.or || '#F5D033').toUpperCase();
+    if ($('chkTintUi')) $('chkTintUi').checked = ST.tintUi !== false;
+    if (MCCS.applyDockAccent) MCCS.applyDockAccent(ST);
+    updateFontPreview();
   };
   syncPickers();
+  const applyFreePair = (mainHex, accHex) => {
+    if (!MCCS.deriveThemeFromPair) return;
+    ST.themeId = 'custom';
+    ST.theme = MCCS.deriveThemeFromPair(mainHex, accHex);
+    syncPickers();
+    saveStyle();
+  };
+  const bindFreePair = (colEl, hexEl, isMain) => {
+    if (colEl) colEl.oninput = () => {
+      if (hexEl) hexEl.value = colEl.value.toUpperCase();
+      applyFreePair($('thFreeMain').value, $('thFreeAcc').value);
+    };
+    if (hexEl) hexEl.oninput = () => {
+      const m = /^#?[0-9a-f]{6}$/i.exec(hexEl.value.trim());
+      if (!m) return;
+      const v = (hexEl.value.trim().startsWith('#') ? '' : '#') + hexEl.value.trim().toUpperCase();
+      if (colEl) colEl.value = v;
+      applyFreePair(isMain ? v : $('thFreeMain').value, isMain ? $('thFreeAcc').value : v);
+    };
+  };
+  bindFreePair($('thFreeMain'), $('thFreeMainHex'), true);
+  bindFreePair($('thFreeAcc'), $('thFreeAccHex'), false);
+  if ($('chkTintUi')) $('chkTintUi').onchange = () => {
+    ST.tintUi = $('chkTintUi').checked;
+    if (MCCS.applyDockAccent) MCCS.applyDockAccent(ST);
+    saveStyle();
+  };
   sel.onchange = () => {
     const p = MCCS.THEME_PRESETS[sel.value];
     ST.themeId = sel.value;
@@ -329,6 +440,7 @@ function initThemeUI() {
       ST.themeId = 'custom'; sel.value = 'custom';
       ST.theme = Object.assign({}, ST.theme || MCCS.PALETTE, { [k]: $('th_' + k).value });
       if (k === 'or') ST.theme.orDeg = $('th_or').value;
+      syncPickers();
       saveStyle();
     };
   });
@@ -569,9 +681,10 @@ function applyOutputStatus(d) {
   if ($('chkOutFull')) $('chkOutFull').checked = OUT_UI.fullscreen;
   const isOp = SESSION.role === 'operator';
   if ($('btnOutQuick')) {
-    $('btnOutQuick').style.display = isOp ? '' : 'none';
-    $('btnOutQuick').textContent = OUT_UI.open ? '📽 Écran 2 ON' : '📽 Écran 2';
-    $('btnOutQuick').className = 'badge ' + (OUT_UI.open ? 'ok' : '');
+    const b = $('btnOutQuick'), lbl = b.querySelector('.lbl'), txt = OUT_UI.open ? 'Écran 2 ON' : 'Écran 2';
+    b.style.display = isOp ? '' : 'none';
+    if (lbl) lbl.textContent = txt; else b.textContent = txt;
+    b.className = 'badge ' + (OUT_UI.open ? 'ok' : '');
   }
   if ($('btnOutToggle')) {
     $('btnOutToggle').textContent = OUT_UI.open ? '■ Fermer Écran 2' : '📽 Ouvrir Écran 2';
@@ -619,6 +732,190 @@ if ($('btnOutPop')) $('btnOutPop').onclick = openOutputWebPopup;
 if ($('selOutBg')) $('selOutBg').onchange = () => sendOutputControl('config');
 if ($('selOutScreen')) $('selOutScreen').onchange = () => sendOutputControl(OUT_UI.open ? 'open' : 'config');
 if ($('chkOutFull')) $('chkOutFull').onchange = () => sendOutputControl(OUT_UI.open ? 'open' : 'config');
+
+/* ---------- Hub Partage Wi-Fi (Tablette & Écrans de la salle) ---------- */
+const WIFI_UI = { enabled: false, ip: '127.0.0.1', ips: [], port: 8800, remoteCount: 0, remoteIps: [], urls: {}, error: '', tab: 'overlayTheme' };
+const WIFI_DESC = {
+  overlayTheme: '🎬 Écran Salle (Thème Église) : idéal sur une Smart TV, tablette ou 2ᵉ PC connecté au même Wi-Fi (lecture seule, sans fil).',
+  overlayBlack: '📽 Écran Salle (Fond Noir) : projection directe pour vidéoprojecteur sans fil ou mélangeur ATEM (lecture seule).',
+  retour: '🎤 Retour Scène (Pasteur & Louange) : paroles/versets en gros caractères + minuteur et messages privés de la régie.',
+  programme: '📅 Programme HD : affiche en direct les jours, horaires et thème de la semaine sur un écran d\'accueil.',
+  tablet: '📱 Tablette Assistant : permet à un membre sur le même Wi-Fi de proposer des versets/chants vers l\'Aperçu (jeton sécurisé).'
+};
+
+function renderWifiQrArea() {
+  const activeUrl = (WIFI_UI.enabled && WIFI_UI.urls) ? (WIFI_UI.urls[WIFI_UI.tab] || '') : '';
+  document.querySelectorAll('#wifiScreenTabs button[data-wt]').forEach(b => {
+    const on = b.dataset.wt === WIFI_UI.tab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  if ($('wifiTargetDesc')) {
+    $('wifiTargetDesc').textContent = WIFI_UI.enabled
+      ? (WIFI_DESC[WIFI_UI.tab] || '')
+      : 'Activez le partage Wi-Fi ci-dessus pour générer les QR Codes et adresses IP pour vos écrans de salle.';
+  }
+  if ($('wifiUrlCode')) $('wifiUrlCode').textContent = activeUrl || 'Partage Wi-Fi désactivé';
+  if ($('wifiQrImg')) {
+    if (activeUrl && window.MCCS_QR) {
+      $('wifiQrImg').src = MCCS_QR.toDataURL(activeUrl, '#141A5E', '#FFFFFF');
+      $('wifiQrImg').style.display = '';
+    } else {
+      $('wifiQrImg').style.display = 'none';
+    }
+  }
+  if ($('btnWifiCopy')) $('btnWifiCopy').disabled = !activeUrl;
+  if ($('btnWifiTest')) $('btnWifiTest').disabled = !activeUrl;
+  if ($('btnWifiRotate')) $('btnWifiRotate').style.display = (WIFI_UI.enabled && WIFI_UI.tab === 'tablet') ? '' : 'none';
+}
+
+function applyWifiStatus(d, opts = {}) {
+  if (!d) return;
+  const prevEnabled = WIFI_UI.enabled;
+  if ('enabled' in d) WIFI_UI.enabled = !!d.enabled;
+  if (d.ip) WIFI_UI.ip = d.ip;
+  if (Array.isArray(d.ips)) WIFI_UI.ips = d.ips;
+  if (d.port) WIFI_UI.port = +d.port;
+  if ('remoteCount' in d) WIFI_UI.remoteCount = +d.remoteCount || 0;
+  if (Array.isArray(d.remoteIps)) WIFI_UI.remoteIps = d.remoteIps;
+  if ('error' in d) WIFI_UI.error = d.error || '';
+  if (!WIFI_UI.enabled) {
+    WIFI_UI.urls = {};
+  } else if (d.urls && typeof d.urls === 'object') {
+    const savedTok = WIFI_UI.urls && WIFI_UI.urls.tablet;
+    WIFI_UI.urls = Object.assign({}, d.urls);
+    if (!WIFI_UI.urls.tablet && savedTok && opts.fromSse) WIFI_UI.urls.tablet = savedTok;
+  }
+
+  const isOp = SESSION.role === 'operator';
+  if (opts.fromSse && isOp && WIFI_UI.enabled && (!WIFI_UI.urls.tablet || !prevEnabled)) {
+    loadWifiShare();
+  }
+
+  if ($('btnWifiQuick')) {
+    const b = $('btnWifiQuick'), lbl = b.querySelector('.lbl');
+    const txt = WIFI_UI.enabled ? ('Wi-Fi' + (WIFI_UI.remoteCount > 0 ? ' (' + WIFI_UI.remoteCount + ')' : ' ON')) : 'Wi-Fi';
+    b.style.display = isOp ? '' : 'none';
+    if (lbl) lbl.textContent = txt; else b.textContent = txt;
+    b.className = 'badge ' + (WIFI_UI.enabled ? 'ok' : '');
+  }
+  if ($('wifiInlineBadge')) {
+    $('wifiInlineBadge').textContent = WIFI_UI.enabled ? ('ACTIF · ' + WIFI_UI.ip) : 'INACTIF';
+    $('wifiInlineBadge').className = 'fix badge ' + (WIFI_UI.enabled ? 'ok' : '');
+  }
+  if ($('btnWifiToggleInline')) {
+    $('btnWifiToggleInline').textContent = WIFI_UI.enabled ? '■ Couper le Wi-Fi' : '📡 Activer le partage Wi-Fi';
+    $('btnWifiToggleInline').className = WIFI_UI.enabled ? 'stop' : 'pri';
+  }
+  if ($('wifiSummaryTxt')) {
+    if (WIFI_UI.error) $('wifiSummaryTxt').textContent = '⚠ ' + WIFI_UI.error;
+    else if (WIFI_UI.enabled) {
+      $('wifiSummaryTxt').textContent = 'Réseau actif sur http://' + WIFI_UI.ip + ':' + WIFI_UI.port +
+        ' · ' + WIFI_UI.remoteCount + ' écran(s) connecté(s). Ouvrez « QR Codes & Écrans… » pour projeter en salle.';
+    } else {
+      $('wifiSummaryTxt').textContent = 'Activez le partage Wi-Fi en 1 clic pour projeter sur vos TV/tablettes de salle ou piloter la Bible à distance sur le même réseau Wi-Fi.';
+    }
+  }
+  if ($('wifiStateBadge')) {
+    $('wifiStateBadge').textContent = WIFI_UI.enabled ? ('ACTIF · ' + WIFI_UI.ip + ':' + WIFI_UI.port) : 'INACTIF';
+    $('wifiStateBadge').className = 'badge ' + (WIFI_UI.enabled ? 'ok' : '');
+  }
+  if ($('wifiClientsBadge')) {
+    const cnt = WIFI_UI.remoteCount;
+    $('wifiClientsBadge').textContent = cnt + ' écran' + (cnt > 1 ? 's connectés' : ' connecté');
+    $('wifiClientsBadge').className = 'badge ' + (cnt > 0 ? 'ok' : '');
+    $('wifiClientsBadge').title = WIFI_UI.remoteIps.length ? ('IP connectées : ' + WIFI_UI.remoteIps.join(', ')) : 'Aucun écran Wi-Fi connecté pour le moment';
+  }
+  if ($('btnWifiToggle')) {
+    $('btnWifiToggle').textContent = WIFI_UI.enabled ? '■ Couper le partage Wi-Fi' : '📡 Activer le partage Wi-Fi';
+    $('btnWifiToggle').className = 'fix ' + (WIFI_UI.enabled ? 'stop' : 'pri');
+  }
+  if ($('selWifiIp')) {
+    const sel = $('selWifiIp');
+    sel.innerHTML = '';
+    const list = WIFI_UI.ips.length ? WIFI_UI.ips : [];
+    if (!list.length) {
+      const o = document.createElement('option');
+      o.value = '';
+      o.textContent = 'Aucune carte Wi-Fi / Ethernet détectée';
+      sel.appendChild(o);
+    } else {
+      list.forEach(ip => {
+        const o = document.createElement('option');
+        o.value = ip;
+        o.textContent = ip + ' (port ' + WIFI_UI.port + ')';
+        sel.appendChild(o);
+      });
+      if (list.includes(WIFI_UI.ip)) sel.value = WIFI_UI.ip;
+    }
+  }
+  if ($('wifiFirewallMsg')) {
+    $('wifiFirewallMsg').textContent = WIFI_UI.error
+      ? ('⚠ ' + WIFI_UI.error)
+      : '💡 Branchez les téléphones, tablettes et écrans TV sur le même réseau Wi-Fi. Si Windows affiche une alerte pare-feu, autorisez le réseau privé.';
+  }
+  renderWifiQrArea();
+}
+
+async function loadWifiShare() {
+  try {
+    const r = await fetch('/api/wifi-share', { cache: 'no-store' });
+    if (r.ok) applyWifiStatus(await r.json());
+  } catch (e) {}
+}
+
+async function wifiAction(action, extra = {}) {
+  if (SESSION.role !== 'operator') return;
+  try {
+    const r = await fetch('/api/wifi-share', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(Object.assign({ action }, extra))
+    });
+    const d = await r.json();
+    applyWifiStatus(d);
+    if (d.error) toast(d.error, true);
+    else if (action === 'enable' || (action === 'toggle' && d.enabled)) toast('Partage Wi-Fi actif sur ' + d.ip + ':' + d.port);
+    else if (action === 'disable' || (action === 'toggle' && !d.enabled)) toast('Partage Wi-Fi coupé.');
+    else if (action === 'rotate') toast('Nouveau jeton tablette généré.');
+  } catch (e) {
+    toast('Partage Wi-Fi indisponible (serveur local requis).', true);
+  }
+}
+
+function openWifiModal() {
+  if (!$('wifiModal')) return;
+  $('wifiModal').classList.add('on');
+  loadWifiShare();
+}
+function closeWifiModal() {
+  if ($('wifiModal')) $('wifiModal').classList.remove('on');
+}
+
+if ($('btnWifiQuick')) $('btnWifiQuick').onclick = openWifiModal;
+if ($('btnOpenWifiHub')) $('btnOpenWifiHub').onclick = openWifiModal;
+if ($('btnWifiClose')) $('btnWifiClose').onclick = closeWifiModal;
+if ($('wifiModal')) $('wifiModal').onclick = e => { if (e.target === $('wifiModal')) closeWifiModal(); };
+if ($('btnWifiToggle')) $('btnWifiToggle').onclick = () => wifiAction('toggle');
+if ($('btnWifiToggleInline')) $('btnWifiToggleInline').onclick = () => wifiAction('toggle');
+if ($('btnWifiRotate')) $('btnWifiRotate').onclick = () => wifiAction('rotate');
+if ($('selWifiIp')) $('selWifiIp').onchange = () => { if ($('selWifiIp').value) wifiAction('set_ip', { ip: $('selWifiIp').value }); };
+if ($('wifiScreenTabs')) $('wifiScreenTabs').onclick = e => {
+  const b = e.target.closest('button[data-wt]');
+  if (!b) return;
+  WIFI_UI.tab = b.dataset.wt;
+  renderWifiQrArea();
+};
+if ($('btnWifiCopy')) $('btnWifiCopy').onclick = async () => {
+  const u = (WIFI_UI.enabled && WIFI_UI.urls) ? (WIFI_UI.urls[WIFI_UI.tab] || '') : '';
+  if (!u) return;
+  try { await navigator.clipboard.writeText(u); toast('Lien Wi-Fi copié : ' + u); }
+  catch (e) { toast('Copiez le lien affiché sous le QR Code.'); }
+};
+if ($('btnWifiTest')) $('btnWifiTest').onclick = () => {
+  const u = (WIFI_UI.enabled && WIFI_UI.urls) ? (WIFI_UI.urls[WIFI_UI.tab] || '') : '';
+  if (u) window.open(u, '_blank');
+};
 
 /* ---------- Assistant OBS Studio ---------- */
 function renderObsAdvice(d) {

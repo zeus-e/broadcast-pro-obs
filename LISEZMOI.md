@@ -88,7 +88,7 @@ Sous les deux écrans, vous avez 4 commandes principales :
 - **⚙ OBS & Écran 2** :
   - **OBS Studio en 1 clic** : fermez OBS Studio, cliquez sur **`✨ Installer les scènes dans OBS`**, puis rouvrez OBS → toutes les scènes (`MCCS Overlay`, `MCCS Programme`, etc.) sont prêtes sans rien écraser.
   - **Sans OBS (vidéoprojecteur / ATEM)** : choisissez votre moniteur cible, le fond (*Noir*, *Vert Chroma*, *Thème Église*) puis cliquez sur **`📽 Ouvrir Écran 2`**.
-  - **Tablette / Téléphone Wi-Fi** : scannez le **QR Code** affiché dans `⚙ OBS & Écran 2` depuis une tablette connectée au même Wi-Fi pour proposer des versets ou piloter à distance.
+  - **Hub Partage Wi-Fi (Tablette & Écrans de la salle)** : cliquez sur **`📡 Wi-Fi`** en haut de la fenêtre (ou dans `⚙ OBS & Écran 2`) pour activer en 1 clic le partage réseau local sans redémarrer, obtenir les QR Codes et adresses IP pour projection salle, Retour Scène, Programme HD ou Tablette Assistant.
 
 ---
 

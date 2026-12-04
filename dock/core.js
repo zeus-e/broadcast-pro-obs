@@ -82,7 +82,9 @@ function applyStudioMode() {
   const btn = $('btnStudioMode'), chk = $('chkStudioMode');
   if (btn) {
     btn.style.display = isOp ? '' : 'none';
-    btn.textContent = on ? '🎛 Mode Studio ON' : '⚡ Direct (sans Aperçu)';
+    const lbl = btn.querySelector('.lbl');
+    const txt = on ? 'Mode Studio ON' : 'Direct (sans Aperçu)';
+    if (lbl) lbl.textContent = txt; else btn.textContent = txt;
     btn.className = 'badge ' + (on ? 'ok' : 'err');
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
   }
@@ -94,7 +96,9 @@ function applySimpleMode() {
   document.body.classList.toggle('simple-ui', simple);
   const btn = $('btnSimpleMode'), chk = $('chkSimpleMode');
   if (btn) {
-    btn.textContent = simple ? '🟢 Mode Débutant' : '⚙ Interface Pro';
+    const lbl = btn.querySelector('.lbl');
+    const txt = simple ? 'Mode Débutant' : 'Interface Pro';
+    if (lbl) lbl.textContent = txt; else btn.textContent = txt;
     btn.className = 'badge ' + (simple ? 'ok' : '');
     btn.setAttribute('aria-pressed', simple ? 'true' : 'false');
   }
@@ -167,9 +171,10 @@ MCCS.on(m => {
   if (m.t === 'chants') loadSongs(true);
   if (m.t === 'intervenants') loadSpeakers(true);
   if (m.t === 'programme') { PG = MCCS.getProgramme(); initPG(); syncAutoPresets(); renderPresets(); }
-  if (m.t === 'style') { ST = MCCS.getStyle(); initStyleUI(); initThemeUI(); if (typeof drawLayerStage === 'function') drawLayerStage(); }
+  if (m.t === 'style') { ST = MCCS.getStyle(); if (MCCS.applyDockAccent) MCCS.applyDockAccent(ST); initStyleUI(); initThemeUI(); if (typeof drawLayerStage === 'function') drawLayerStage(); }
+  if (m.t === 'fonts' && MCCS.loadCustomFonts) { MCCS.loadCustomFonts().then(() => { if (typeof loadCustomFontsUI === 'function') loadCustomFontsUI(); }); }
   if (m.t === 'layers') { if (Array.isArray(m.payload)) MCCS.ls.set('mccs.layers', m.payload); loadLayers(); }
-  if (m.t === 'corner') { if ('payload' in m) MCCS.ls.set('mccs.corner', m.payload); $('chkCorner').checked = !!m.payload; if (typeof syncCornerWarn === 'function') syncCornerWarn(); }
+  if (m.t === 'corner') { if ('payload' in m) MCCS.ls.set('mccs.corner', m.payload); $('chkCorner').checked = !!m.payload; if (typeof syncCornerWarn === 'function') syncCornerWarn(); if (typeof syncRailCorner === 'function') syncRailCorner(); }
   if (m.t === 'settings') { S = MCCS.getSettings(); renderPresets(); applyStudioMode(); applySimpleMode(); }
   if (m.t === 'obs_status' && m.data) applyObsBridge(m.data);
   if (m.t === 'proposal' && m.proposal && SESSION.role === 'operator') addProposal(m.proposal);
@@ -180,6 +185,8 @@ MCCS.on(m => {
   if (m.t === 'stageTimer') loadStageControls();
   if (m.t === 'sites') renderSites();
   if (m.t === 'outputStatus' && typeof applyOutputStatus === 'function') applyOutputStatus(m.payload);
+  if (m.t === 'wifiStatus' && typeof applyWifiStatus === 'function') applyWifiStatus(m.payload, { fromSse: true });
+  if (m.t === 'ytLive' && typeof applyYtLiveStatus === 'function') applyYtLiveStatus(m.payload);
 });
 
 /* moniteurs : mise à l'échelle des iframes 1920×1080 */
@@ -220,7 +227,8 @@ document.addEventListener('keydown', e => {
   const t = e.target, tag = t.tagName;
   const typing = (tag === 'INPUT' && !['checkbox', 'radio', 'range', 'button', 'file'].includes(t.type)) || tag === 'TEXTAREA' || tag === 'SELECT';
   if (e.key === 'Escape') {
-    if ($('edModal').classList.contains('on')) $('edCancel').click();
+    if ($('wifiModal') && $('wifiModal').classList.contains('on')) closeWifiModal();
+    else if ($('edModal').classList.contains('on')) $('edCancel').click();
     else if ($('cfModal').classList.contains('on')) $('cfCancel').click();
     else clearLive();
     e.preventDefault(); return;

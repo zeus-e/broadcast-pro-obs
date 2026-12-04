@@ -31,9 +31,143 @@
     return m ? (parseInt(m[1], 16) + ',' + parseInt(m[2], 16) + ',' + parseInt(m[3], 16)) : '11,29,110';
   }
 
+  const FONT_STACKS = Object.freeze({
+    condensed: "'Bahnschrift Condensed','Bahnschrift','Arial Narrow','Roboto Condensed','Helvetica Neue',Arial,sans-serif",
+    modern: "'Segoe UI Variable','Segoe UI','Inter','Helvetica Neue',Arial,sans-serif",
+    impact: "Impact,'Arial Black',sans-serif",
+    classic: "Georgia,'Times New Roman',serif",
+    editorial: "'Palatino Linotype','Book Antiqua',Palatino,Georgia,serif",
+    calligraphy: "'Gabriola','Lucida Calligraphy','Palatino Linotype',cursive,serif",
+    script: "'Segoe Script','Comic Sans MS','Brush Script MT',cursive",
+    brush: "'Brush Script MT','Lucida Handwriting','Segoe Script',cursive"
+  });
+
+  function clamp01(v) { return Math.max(0, Math.min(1, v)); }
+  function hexToRgbArr(hex) {
+    const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(hex || '').trim());
+    return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [20, 26, 94];
+  }
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+  function mixHex(h1, h2, t) {
+    const a = hexToRgbArr(h1), b = hexToRgbArr(h2), k = clamp01(t);
+    return rgbToHex(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
+  }
+  function hexLum(hex) {
+    const a = hexToRgbArr(hex).map(v => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2];
+  }
+  function deriveThemeFromPair(primaryHex, accentHex) {
+    const p = rgbToHex(...hexToRgbArr(primaryHex));
+    const a = rgbToHex(...hexToRgbArr(accentHex));
+    const darkBase = hexLum(p) > 0.35 ? mixHex(p, '#080B14', 0.62) : p;
+    return {
+      nuit: mixHex(darkBase, '#070910', 0.22),
+      roi1: mixHex(darkBase, '#050812', 0.42),
+      roi2: mixHex(darkBase, '#FFFFFF', 0.16),
+      indigo: mixHex(darkBase, a, 0.12),
+      or: a,
+      orDeg: mixHex(a, '#000000', 0.15),
+      blanc: '#FFFFFF'
+    };
+  }
+  function fontStack(st) {
+    const f = (st && st.fontFamily) || 'condensed';
+    if (f.startsWith('custom:')) {
+      const fam = f.slice(7).replace(/["\\]/g, '').trim();
+      if (fam) return '"' + fam + '","Segoe UI",sans-serif';
+    }
+    return FONT_STACKS[f] || FONT_STACKS.condensed;
+  }
+  function applyDockAccent(st) {
+    const root = document.documentElement.style;
+    if (!st || st.tintUi === false) {
+      ['--or', '--or2', '--roi', '--roi-hi', '--line-hi'].forEach(p => root.removeProperty(p));
+      return;
+    }
+    const th = Object.assign({}, PALETTE, st.theme || {});
+    const acc = th.or || PALETTE.or;
+    const pri = th.roi2 || th.nuit || PALETTE.roi2;
+    const brightPri = hexLum(pri) < 0.06 ? mixHex(pri, acc, 0.22) : pri;
+    root.setProperty('--or', acc);
+    root.setProperty('--or2', th.orDeg || mixHex(acc, '#000000', 0.15));
+    root.setProperty('--roi', brightPri);
+    root.setProperty('--roi-hi', mixHex(brightPri, '#FFFFFF', 0.18));
+    root.setProperty('--line-hi', 'rgba(' + hexRgb(acc) + ',.48)');
+  }
+  async function loadCustomFonts() {
+    if (!location.protocol.startsWith('http')) return [];
+    try {
+      const r = await fetch('/api/fonts', { cache: 'no-store' });
+      if (!r.ok) return [];
+      const list = await r.json();
+      if (!Array.isArray(list)) return [];
+      let stEl = document.getElementById('mccsCustomFonts');
+      if (!stEl) {
+        stEl = document.createElement('style');
+        stEl.id = 'mccsCustomFonts';
+        document.head.appendChild(stEl);
+      }
+      stEl.textContent = list.map(f =>
+        '@font-face{font-family:"' + String(f.family || '').replace(/["\\]/g, '') +
+        '";src:url("' + String(f.url || '').replace(/["\\]/g, '') + '");font-display:swap;}'
+      ).join('\n');
+      return list;
+    } catch (e) { return []; }
+  }
+  const SPELL_DICT = Object.freeze({
+    eglise: 'église', eglises: 'églises', priere: 'prière', prieres: 'prières',
+    chretien: 'chrétien', chretiens: 'chrétiens', chretienne: 'chrétienne', chretiennes: 'chrétiennes',
+    jesus: 'Jésus', jehovah: 'Jéhovah', eternel: 'Éternel',
+    evangile: 'évangile', evangelique: 'évangélique', evangelisation: 'évangélisation', evangeliste: 'évangéliste',
+    prophetie: 'prophétie', prophete: 'prophète', prophetesse: 'prophétesse', apotre: 'apôtre', apotres: 'apôtres',
+    missionaire: 'missionnaire', missionaires: 'missionnaires',
+    internationnal: 'international', internationnale: 'internationale',
+    internationaux: 'internationaux', internationnaux: 'internationaux',
+    predicateur: 'prédicateur', predicatrice: 'prédicatrice', predication: 'prédication',
+    revelation: 'révélation', benir: 'bénir', beni: 'béni', benie: 'bénie', benediction: 'bénédiction',
+    glorifie: 'glorifié', sanctifie: 'sanctifié', consacree: 'consacrée', consacre: 'consacré',
+    adorons: 'adorons', celebration: 'célébration', celebrer: 'célébrer',
+    bapteme: 'baptême', dimes: 'dîmes', dime: 'dîme', genese: 'Genèse',
+    psaumes: 'Psaumes', ezechiel: 'Ézéchiel', jeremie: 'Jérémie', esaie: 'Ésaïe',
+    timothee: 'Timothée', thessaloniciens: 'Thessaloniciens',
+    assemblee: 'assemblée', frere: 'frère', freres: 'frères', soeur: 'sœur', soeurs: 'sœurs',
+    evenement: 'événement', evenements: 'événements', temoignage: 'témoignage', temoignages: 'témoignages',
+    veillee: 'veillée',
+    siege: 'siège', moderation: 'modération', moderateur: 'modérateur', moderatrice: 'modératrice',
+    bienvenue: 'bienvenue', intercesseur: 'intercesseur', deliverance: 'délivrance', delivrance: 'délivrance',
+    guerison: 'guérison', fidelite: 'fidélité', misericorde: 'miséricorde', grace: 'grâce',
+    pere: 'père', mere: 'mère', ame: 'âme', ames: 'âmes', fete: 'fête',
+    ete: 'été', deja: 'déjà', tres: 'très', apres: 'après', aupres: 'auprès',
+    peutetre: 'peut-être', coute: 'coûte', tete: 'tête', coeur: 'cœur', coeurs: 'cœurs',
+    oeuvre: 'œuvre', oeuvres: 'œuvres', etre: 'être', pres: 'près'
+  });
+  function matchCase(src, tgt) {
+    if (src === src.toUpperCase() && src !== src.toLowerCase()) return tgt.toUpperCase();
+    if (src[0] === src[0].toUpperCase()) return tgt[0].toUpperCase() + tgt.slice(1);
+    return tgt;
+  }
+  function spellcheckFr(text) {
+    const raw = String(text == null ? '' : text);
+    let count = 0;
+    const out = raw.replace(/(https?:\/\/\S+|mailto:\S+|\b[a-zA-ZÀ-ÿ]+(?:'[a-zA-ZÀ-ÿ]+)?)/g, (tok) => {
+      if (/^(https?:|mailto:)/i.test(tok) || /\d/.test(tok)) return tok;
+      const rep = SPELL_DICT[tok.toLowerCase()];
+      if (!rep) return tok;
+      const next = matchCase(tok, rep);
+      if (next !== tok) count++;
+      return next;
+    }).replace(/[ \t]{2,}/g, ' ');
+    return { text: out, count };
+  }
+
   const DEFAULT_STYLE = {
     themeId: 'mccs', theme: Object.assign({}, PALETTE),
-    fontFamily: 'condensed', overlayPos: 'bottom', animStyle: 'slide', cardOpacity: 96,
+    fontFamily: 'condensed', lowerStyle: 'classic', tintUi: true, overlayPos: 'bottom', animStyle: 'slide', cardOpacity: 96,
     verseFont: 44, verseAlign: 'left', refColor: 'or', showTags: true, showVerseNumbers: true, verseGradient: true,
     verseLeft: 80, verseRight: 80, verseY: 64, verseTopPx: 0, verseMaxH: 560, verseRefPad: 0,
     verseBg: null, verseBgAlways: false,
@@ -195,7 +329,16 @@
   /* ---------- Canal temps réel (BroadcastChannel + localStorage + SSE multi-moteurs) ---------- */
   const ORIGIN = 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const bc = ('BroadcastChannel' in global) ? new BroadcastChannel('mccs-regie') : null;
-  const handlers = new Set(), seen = [];
+  const handlers = new Set(), seenSet = new Set();
+  function markSeen(id) {
+    if (seenSet.has(id)) return false;
+    seenSet.add(id);
+    if (seenSet.size > 500) {
+      const first = seenSet.values().next().value;
+      seenSet.delete(first);
+    }
+    return true;
+  }
   function applyStateToLS(st) {
     if (!st || typeof st !== 'object') return;
     if (Array.isArray(st.hasLogos)) serverLogos = new Set(st.hasLogos);
@@ -216,8 +359,7 @@
   function dispatch(m) {
     if (!m) return;
     if (!m._id) m._id = 'srv_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    if (seen.indexOf(m._id) >= 0) return;
-    seen.push(m._id); if (seen.length > 300) seen.shift();
+    if (!markSeen(m._id)) return;
     if (m.t === 'logos') {
       // Rafraîchit la liste des logos présents sur le serveur avant d'appeler les handlers
       loadServerState().then(() => handlers.forEach(h => { try { h(m); } catch (e) { console.error(e); } }));
@@ -244,7 +386,7 @@
   }
   function send(msg, statePatch) {
     const m = Object.assign({}, msg, { _id: Date.now().toString(36) + Math.random().toString(36).slice(2), _origin: ORIGIN });
-    seen.push(m._id);
+    markSeen(m._id);
     if (bc) bc.postMessage(m);
     try { localStorage.setItem('mccs.msg', JSON.stringify(m)); } catch (_) {}
     if (location.protocol.startsWith('http') && m.target !== 'preview') {
@@ -265,9 +407,21 @@
   const uid = () => 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   function fitFont(el, startPx, minPx, maxH) {
-    let size = startPx; el.style.fontSize = size + 'px';
-    while (el.scrollHeight > maxH && size > minPx) { size -= 2; el.style.fontSize = size + 'px'; }
-    return size;
+    el.style.fontSize = startPx + 'px';
+    if (el.scrollHeight <= maxH || startPx <= minPx) return startPx;
+    let lo = minPx, hi = startPx, best = minPx;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      el.style.fontSize = mid + 'px';
+      if (el.scrollHeight <= maxH) {
+        best = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    el.style.fontSize = best + 'px';
+    return best;
   }
 
   const visuelUrlCache = {};
@@ -284,8 +438,9 @@
   }
 
   global.MCCS = {
-    PALETTE, THEME_PRESETS, TEMPLATE_STARTERS, DEFAULT_STYLE, DEFAULT_PROGRAMME, DEFAULT_SETTINGS,
-    ls, clone, getStyle, getTheme, applyThemeVars, getProgramme, getSettings, idb,
+    PALETTE, THEME_PRESETS, TEMPLATE_STARTERS, FONT_STACKS, DEFAULT_STYLE, DEFAULT_PROGRAMME, DEFAULT_SETTINGS,
+    ls, clone, getStyle, getTheme, applyThemeVars, fontStack, deriveThemeFromPair, applyDockAccent, loadCustomFonts,
+    spellcheckFr, getProgramme, getSettings, idb,
     LOGO_KEYS, logoURL, saveLogo, hasCustomLogo, visuelURL, blobToDataURL, loadServerState,
     send, on, norm, uid, esc, fitFont
   };

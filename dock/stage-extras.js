@@ -107,17 +107,20 @@ async function initSession() {
     SESSION = d;
     if (d.obs) applyObsBridge(d.obs);
     if (d.role !== 'operator' && $('tplQuickSel')) $('tplQuickSel').style.display = 'none';
+    if (d.role !== 'operator' && $('btnWifiQuick')) $('btnWifiQuick').style.display = 'none';
+    if (d.role !== 'operator' && $('railQuick')) $('railQuick').style.display = 'none';
+    if (d.wifi && typeof applyWifiStatus === 'function') applyWifiStatus(d.wifi);
     if (d.role === 'tablet') {
       $('brandTitle').textContent = 'ASSISTANT SALLE — TABLETTE';
       $('btnLive').style.display = $('btnClear').style.display = 'none';
       $('btnPropose').style.display = '';
-      [2, 3, 4, 5, 6].forEach(t => { const b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.style.display = 'none'; });
+      [2, 3, 4, 5, 6, 7].forEach(t => { const b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.style.display = 'none'; });
       if (activeTab > 1) activeTab = 0;
       toast('Mode Assistant Tablette actif.');
     } else if (d.role === 'readonly') {
       $('brandTitle').textContent = 'LECTURE SEULE (JETON REQUIS)';
       $('btnLive').disabled = $('btnClear').disabled = true;
-    } else if (d.tabletUrl) {
+    } else if (d.tabletUrl && $('tabletQrBox')) {
       $('obsMsg').innerHTML = 'Mode Tablette Wi-Fi actif : <code>' + E(d.tabletUrl) + '</code>';
       $('tabletQrBox').style.display = 'flex';
       $('tabletUrlTxt').textContent = d.tabletUrl;
@@ -220,9 +223,39 @@ function loadStageControls() {
     const s = Math.floor(ms / 1000), m = Math.floor(s / 60), sec = s % 60;
     $('stTimerBadge').textContent = String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
     $('stTimerBadge').className = 'fix badge' + (tm.running ? ' ok' : '');
+    const rtb = $('btnRailTimer');
+    if (rtb) {
+      const lbl = rtb.querySelector('.lbl');
+      const txt = String(m).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
+      if (lbl) lbl.textContent = txt; else rtb.textContent = txt;
+      rtb.classList.toggle('ok', !!tm.running);
+    }
   };
   draw(); if (tm.running) stDockT = setInterval(draw, 500);
 }
+function syncRailCorner() {
+  const b = $('btnRailCorner'), chk = $('chkCorner');
+  if (!b || !chk) return;
+  const on = !!chk.checked;
+  b.classList.toggle('ok', on);
+  const lbl = b.querySelector('.lbl');
+  if (lbl) lbl.textContent = on ? 'Logo coin ON' : 'Logo coin OFF';
+}
+if ($('btnRailCorner')) $('btnRailCorner').onclick = () => { if ($('chkCorner')) { $('chkCorner').click(); syncRailCorner(); } };
+if ($('btnRailTimer')) $('btnRailTimer').onclick = () => {
+  const tm = MCCS.ls.get('mccs.stageTimer', { running: false, startedAt: 0, elapsedMs: 0 });
+  if (tm.running && $('btnStPause')) $('btnStPause').click();
+  else if ($('btnStStart')) $('btnStStart').click();
+};
+if ($('btnRailSpeaker')) $('btnRailSpeaker').onclick = () => {
+  if (S.presets && S.presets.orateur && S.presets.orateur.title) {
+    previewPreset('orateur');
+    toast('Bandeau orateur prêt (' + S.presets.orateur.title + ').');
+  } else {
+    showTab(2);
+    toast('Sélectionnez d\'abord un intervenant.', true);
+  }
+};
 function pushStageTimer(tm) { MCCS.ls.set('mccs.stageTimer', tm); MCCS.send({ t: 'stageTimer' }, { stageTimer: tm }); loadStageControls(); }
 $('btnStStart').onclick = () => {
   const tm = MCCS.ls.get('mccs.stageTimer', { running: false, startedAt: 0, elapsedMs: 0 });
@@ -253,10 +286,12 @@ $('stQuick').querySelectorAll('button').forEach(b => b.onclick = () => { $('stMs
   liveMedia = MCCS.ls.get('mccs.media', null);
   syncAutoPresets(); S.presets.orateur.pill = S.speakerRole;
   const sp = MCCS.ls.get('mccs.speaker', null);
-  initStyleUI(); applyStudioMode(); applySimpleMode(); initThemeUI(); initPG(); renderPresets(); loadConducteur(); loadLayers();
+  if (MCCS.loadCustomFonts) await MCCS.loadCustomFonts();
+  initStyleUI(); if (typeof loadCustomFontsUI === 'function') await loadCustomFontsUI(); applyStudioMode(); applySimpleMode(); initThemeUI(); initPG(); renderPresets(); loadConducteur(); loadLayers();
+  if (typeof syncRailCorner === 'function') syncRailCorner();
   loadRecentVerses(); loadCountdownUI(); loadTickerUI(); loadSermonUI(); loadStageControls(); renderSites(); updateBadgePrev();
   $('spRole').value = S.speakerRole; $('donation').value = S.donation; $('donationUrl').value = S.donationUrl || ''; $('chkDonationQr').checked = !!S.donationQr; $('syncTheme').checked = !!S.syncTheme;
-  await loadLicence(); await loadOutputStatus(); await initBibles(); await loadSongs(); await loadSpeakers(); await loadVisuels(); await loadMediaList(); await renderLogoSlots();
+  await loadLicence(); await loadOutputStatus(); if (SESSION.role === 'operator' && typeof loadWifiShare === 'function') await loadWifiShare(); if (SESSION.role === 'operator' && typeof loadYtLive === 'function') await loadYtLive(); await initBibles(); await loadSongs(); await loadSpeakers(); await loadVisuels(); await loadMediaList(); await renderLogoSlots();
   const cs = speakers.find(x => x.id === sp); if (cs) { S.presets.orateur.title = fullName(cs); renderPresets(); }
   if (SESSION.role === 'operator' && PG.orgLines && PG.orgLines[0] === 'VOTRE ÉGLISE' && !MCCS.ls.get('mccs.onboarded', false)) openOnboarding();
   if (SESSION.role === 'operator' && obsCfg.auto) ObsWS.connect();

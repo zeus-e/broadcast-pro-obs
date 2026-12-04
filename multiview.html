@@ -53,11 +53,14 @@
   <button class="on" data-k="scenes">🎬 Scènes OBS</button>
   <button data-k="inputs">🎥 Caméras &amp; Sources</button>
   <input id="search" type="search" placeholder="Filtrer…" style="width:180px;cursor:text">
-  <select id="rate">
-    <option value="700">Rapide (0.7 s)</option>
-    <option value="1200" selected>Normal (1.2 s)</option>
-    <option value="2500">Éco (2.5 s)</option>
+  <select id="rate" aria-label="Fréquence d'actualisation">
+    <option value="110">⚡ Ultra (~9 im/s)</option>
+    <option value="180" selected>🚀 Fluide (~5 im/s)</option>
+    <option value="350">⚖ Normal (~3 im/s)</option>
+    <option value="1200">🔋 Éco (1.2 s)</option>
+    <option value="0">⏸ Pause</option>
   </select>
+  <button id="btnObsNative" title="Ouvrir le projecteur Vue Multiple natif d'OBS Studio en 60 FPS GPU">⚡ OBS 60 FPS</button>
 </header>
 <main>
   <div id="stat">Connexion à OBS…</div>
@@ -68,6 +71,13 @@ let KIND = 'scenes', SCENE_MAP = {}, TILES = new Map(), BUSY = false, T = null;
 fetch('/api/obs-scan', { cache: 'no-store' }).then(r => r.json()).then(d => {
   if (d && d.videoToScene) SCENE_MAP = d.videoToScene;
 }).catch(() => {});
+
+function getProfile(rate) {
+  if (rate <= 130) return { width: 280, quality: 45, ttl: 70 };
+  if (rate <= 220) return { width: 340, quality: 52, ttl: 120 };
+  if (rate <= 500) return { width: 400, quality: 58, ttl: 240 };
+  return { width: 440, quality: 65, ttl: 650 };
+}
 
 async function switchTo(name, allScenes) {
   let target = name;
@@ -81,7 +91,7 @@ async function switchTo(name, allScenes) {
   });
 }
 
-function render(d) {
+function render(d, elapsedMs = 0) {
   const pill = document.getElementById('obsPill'), stat = document.getElementById('stat'), grid = document.getElementById('grid');
   if (!d || !d.connected) {
     pill.textContent = 'OBS : déconnecté'; pill.className = 'pill';
@@ -94,7 +104,9 @@ function render(d) {
     ? (d.videoInputs || []).map(v => ({ name: v.name, sub: v.kind || 'source' }))
     : (d.scenes || []).map(s => ({ name: s, sub: s === d.scene ? 'EN DIRECT' : 'Cliquer' }))
   ).filter(x => !q || x.name.toLowerCase().includes(q));
-  stat.textContent = list.length + (KIND === 'inputs' ? ' caméra(s) / source(s)' : ' scène(s) OBS') + ' · Cliquez sur une tuile pour passer en direct.';
+  stat.textContent = list.length + (KIND === 'inputs' ? ' caméra(s) / source(s)' : ' scène(s) OBS') +
+    ' · Cliquez sur une tuile pour passer en direct' +
+    (elapsedMs > 0 ? (' · latence ' + Math.round(elapsedMs) + ' ms') : '') + '.';
   const sig = list.map(x => KIND + ':' + x.name).join('\n');
   if (grid.dataset.sig !== sig) {
     grid.innerHTML = ''; TILES.clear(); grid.dataset.sig = sig;
@@ -105,7 +117,7 @@ function render(d) {
       btn.querySelector('.foot span').textContent = it.name;
       btn.onclick = () => switchTo(it.name, d.scenes || []);
       grid.appendChild(btn);
-      TILES.set(it.name, { btn, img, tag: btn.querySelector('.tag'), sub: btn.querySelector('.foot span:last-child'), idx: idx + 1 });
+      TILES.set(it.name, { btn, img, lastSrc: '', tag: btn.querySelector('.tag'), sub: btn.querySelector('.foot span:last-child'), idx: idx + 1 });
     });
   }
   list.forEach(it => {
@@ -115,20 +127,43 @@ function render(d) {
     slot.tag.textContent = isLive ? '● EN DIRECT' : String(slot.idx);
     slot.sub.textContent = KIND === 'scenes' ? (isLive ? 'LIVE' : 'Passer en direct') : it.sub;
     const src = d.shots && d.shots[it.name];
-    if (src) { slot.img.src = src; slot.img.style.display = 'block'; }
+    if (src && src !== slot.lastSrc) { slot.lastSrc = src; slot.img.src = src; slot.img.style.display = 'block'; }
   });
 }
 
 async function tick() {
-  if (BUSY) return;
+  if (BUSY || document.hidden) return;
+  const rate = +document.getElementById('rate').value;
+  if (rate <= 0) return;
   BUSY = true;
+  const t0 = performance.now();
   try {
-    const r = await fetch('/api/obs-multiview?kind=' + encodeURIComponent(KIND) + '&width=440', { cache: 'no-store' });
-    if (r.ok) render(await r.json());
+    const prof = getProfile(rate);
+    const params = new URLSearchParams({
+      kind: KIND, width: String(prof.width), quality: String(prof.quality), ttl: String(prof.ttl)
+    });
+    const r = await fetch('/api/obs-multiview?' + params.toString(), { cache: 'no-store' });
+    if (r.ok) render(await r.json(), performance.now() - t0);
   } catch (e) {}
   BUSY = false;
-  T = setTimeout(tick, +document.getElementById('rate').value || 1200);
+  if (!document.hidden) {
+    const nextRate = +document.getElementById('rate').value;
+    if (nextRate > 0) T = setTimeout(tick, Math.max(25, nextRate - (performance.now() - t0)));
+  }
 }
+
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { clearTimeout(T); tick(); } });
+document.getElementById('rate').onchange = () => { clearTimeout(T); if (+document.getElementById('rate').value > 0) tick(); };
+document.getElementById('btnObsNative').onclick = async () => {
+  try {
+    const r = await fetch('/api/obs-projector', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mixType: 'OBS_WEBSOCKET_VIDEO_MIX_TYPE_MULTIVIEW', monitorIndex: -1 })
+    });
+    const d = r.ok ? await r.json() : {};
+    if (!d.ok) document.getElementById('stat').textContent = 'Connectez OBS WebSocket (Outils › Paramètres serveur WebSocket) pour ouvrir la Vue Multiple 60 FPS.';
+  } catch (e) {}
+};
 
 document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
   KIND = b.dataset.k;
