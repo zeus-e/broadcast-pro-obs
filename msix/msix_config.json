@@ -5,7 +5,7 @@
   "display_name": "MCCS Broadcast Pro",
   "short_name": "MCCS Broadcast Pro",
   "description": "Suite gratuite et hors-ligne de régie culte et diffusion pour OBS Studio : projection biblique multilingue, conducteur de louange, transcription IA (Whisper & YouTube), mode tablette Wi-Fi et écran de scène.",
-  "version": "1.2.0.0",
+  "version": "1.2.1.0",
   "min_version": "10.0.17763.0",
   "max_version_tested": "10.0.26100.0",
   "background_color": "#0f172a"
