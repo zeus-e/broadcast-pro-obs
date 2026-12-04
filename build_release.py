@@ -96,7 +96,7 @@ def main():
 
     py = sys.executable
     if not args.package_only:
-        web_files = ["dock.html", "overlay.html", "programme.html", "retour.html", "multiview.html", "common.js", "books_i18n.js", "qr.js", "sw.js", "icone_mccs.ico"]
+        web_files = ["dock.html", "overlay.html", "programme.html", "retour.html", "multiview.html", "intercom.html", "common.js", "books_i18n.js", "qr.js", "sw.js", "icone_mccs.ico"]
         cmd = [
             py, "-m", "PyInstaller", "--noconfirm", "--clean", "--windowed", "--onedir",
             "--name", "MCCS_Broadcast_Pro",
@@ -109,6 +109,7 @@ def main():
             "--hidden-import", "tabulate",
             "--hidden-import", "pystray._win32",
             "--hidden-import", "webview.platforms.edgechromium",
+            "--hidden-import", "intercom",
             "--hidden-import", "youtube_live",
             "--hidden-import", "youtube_lyrics",
             "--collect-submodules", "yt_dlp",

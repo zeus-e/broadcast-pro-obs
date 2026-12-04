@@ -938,3 +938,167 @@ body.simple-ui .pro-only { display: none !important; }
 .yt-msg-txt { font-size: 13px; line-height: 1.38; word-break: break-word; }
 .yt-msg-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 2px; }
 
+/* ---------- Éditeur Programme & Intercom Équipe ---------- */
+.pg-design-card { display: flex; flex-direction: column; gap: 8px; }
+.pg-design-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 8px; }
+.ic-tab-badge {
+  margin-left: 3px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--err);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  align-items: center;
+  justify-content: center;
+}
+.ic-head-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 21, 38, .72);
+  border: 1px solid var(--line);
+}
+.ic-shell {
+  display: grid;
+  grid-template-columns: 205px 1fr;
+  gap: 8px;
+  margin-top: 8px;
+  min-height: 300px;
+}
+.ic-side {
+  border-radius: 10px;
+  background: rgba(15, 21, 38, .72);
+  border: 1px solid var(--line);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 360px;
+  overflow: auto;
+}
+.ic-side-h {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+  color: var(--mut);
+  padding: 6px 6px 2px;
+}
+.ic-room-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 7px 8px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--txt);
+  cursor: pointer;
+  font-size: 12.5px;
+  text-align: left;
+}
+.ic-room-btn:hover { background: rgba(255, 255, 255, .05); }
+.ic-room-btn.on { background: rgba(21, 50, 156, .35); border-color: var(--or); }
+.ic-dot { width: 8px; height: 8px; border-radius: 50%; background: #475569; flex: none; }
+.ic-dot.on { background: #22c55e; box-shadow: 0 0 6px #22c55e; }
+.ic-unread {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--err);
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ic-chat-pane {
+  border-radius: 10px;
+  background: rgba(11, 16, 32, .72);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 360px;
+}
+.ic-chat-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.ic-feed {
+  flex: 1;
+  min-height: 170px;
+  overflow: auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ic-msg {
+  max-width: 86%;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: rgba(24, 34, 62, .85);
+  border: 1px solid var(--line);
+  align-self: flex-start;
+}
+.ic-msg.self { align-self: flex-end; background: rgba(21, 50, 156, .42); border-color: rgba(147, 197, 253, .35); }
+.ic-msg.urgent { border-color: var(--err); background: rgba(220, 38, 38, .18); }
+.ic-msg-h { display: flex; align-items: center; gap: 6px; font-size: 11px; margin-bottom: 2px; flex-wrap: wrap; }
+.ic-msg-h b { color: var(--or); }
+.ic-msg-t { font-size: 13px; line-height: 1.35; white-space: pre-wrap; word-break: break-word; }
+.ic-comp {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--line);
+  align-items: center;
+}
+.ic-admin-box {
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(15, 21, 38, .65);
+  border: 1px solid var(--line);
+}
+.ic-admin-box summary { cursor: pointer; font-weight: 700; color: var(--or); font-size: 13px; }
+.ic-adm-list { display: flex; flex-direction: column; gap: 5px; margin-top: 6px; }
+.ic-adm-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(11, 16, 32, .62);
+  border: 1px solid var(--line);
+  font-size: 12.5px;
+}
+.ic-cred-box {
+  margin-top: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(245, 208, 51, .12);
+  border: 1px solid var(--or);
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+@media (max-width: 680px) {
+  .ic-shell { grid-template-columns: 1fr; }
+  .ic-side { max-height: 180px; }
+}
+

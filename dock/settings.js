@@ -740,6 +740,8 @@ const WIFI_DESC = {
   overlayBlack: '📽 Écran Salle (Fond Noir) : projection directe pour vidéoprojecteur sans fil ou mélangeur ATEM (lecture seule).',
   retour: '🎤 Retour Scène (Pasteur & Louange) : paroles/versets en gros caractères + minuteur et messages privés de la régie.',
   programme: '📅 Programme HD : affiche en direct les jours, horaires et thème de la semaine sur un écran d\'accueil.',
+  intercom: '💬 Intercom Équipe (WhatsApp Église) : chat privé 1-à-1 et groupes (Modérateur, Musiciens, Chantres, Sono). Comptes permanents, messages effacés au redémarrage.',
+  chaire: '🎤 Tablette Chaire (Modérateur sur le podium) : chronomètre en grand + consignes de la régie sans bruit + réponses en 1 clic.',
   tablet: '📱 Tablette Assistant : permet à un membre sur le même Wi-Fi de proposer des versets/chants vers l\'Aperçu (jeton sécurisé).'
 };
 

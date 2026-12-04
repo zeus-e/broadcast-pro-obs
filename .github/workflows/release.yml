@@ -56,6 +56,7 @@ jobs:
           python tests/test_bibleshow.py
           python tests/test_youtube_lyrics.py
           python -m unittest tests/test_youtube_live.py -v
+          python -m unittest tests/test_intercom.py -v
           node tests/test_refs.js
           node tests/bench_frontend.js
 

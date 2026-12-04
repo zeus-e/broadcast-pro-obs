@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Intercom Église &amp; Chaire — Broadcast Pro</title>
+<style>
+  :root{
+    --bg:#090d18; --panel:#111829; --card:#172038; --line:rgba(255,255,255,.11);
+    --txt:#f8fafc; --mut:#94a3b8; --or:#f5d033; --pri:#2563eb; --ok:#22c55e; --err:#ef4444;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:15px/1.4 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+  button,input,select{font:inherit;color:inherit}
+  .app{display:flex;flex-direction:column;height:100%}
+  .top{display:flex;align-items:center;gap:8px;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .top b{color:var(--or);font-size:15px}
+  .pill{font-size:11px;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.08);color:var(--mut)}
+  .pill.ram{background:rgba(34,197,94,.14);color:#86efac}
+  .btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 11px;cursor:pointer;font-weight:600;font-size:13px}
+  .btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+  .btn.ok{background:#16a34a;border-color:#16a34a;color:#fff}
+  .btn.err{background:#dc2626;border-color:#dc2626;color:#fff}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+
+  /* Login */
+  .login-wrap{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;padding:16px}
+  .login-card{width:100%;max-width:460px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:12px}
+  .member-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:280px;overflow:auto}
+  .m-btn{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:10px;border-radius:10px;background:var(--card);border:1px solid var(--line);cursor:pointer;text-align:left}
+  .m-btn:hover,.m-btn.sel{border-color:var(--or);background:#1d2948}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#475569;margin-right:6px}
+  .dot.on{background:var(--ok);box-shadow:0 0 6px var(--ok)}
+  .pin-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .pin-pad button{padding:12px;font-size:18px;font-weight:700;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+  .pin-input{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);background:#0b1020;font-size:20px;letter-spacing:.3em;text-align:center}
+
+  /* Main WhatsApp layout */
+  .main{flex:1;min-height:0;display:flex}
+  .side{width:280px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:auto;padding:8px;gap:4px}
+  .side-h{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);padding:8px 8px 4px}
+  .room-btn{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border-radius:9px;border:1px solid transparent;background:transparent;cursor:pointer;text-align:left}
+  .room-btn:hover{background:rgba(255,255,255,.05)}
+  .room-btn.on{background:rgba(37,99,235,.25);border-color:var(--or)}
+  .room-sub{font-size:11px;color:var(--mut);display:block}
+  .unread{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--err);color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+
+  .chat{flex:1;min-width:0;display:flex;flex-direction:column;background:var(--bg)}
+  .chat-h{display:flex;align-items:center;gap:8px;padding:10px 14px;background:rgba(17,24,41,.85);border-bottom:1px solid var(--line)}
+  .back-btn{display:none}
+  .feed{flex:1;overflow:auto;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:82%;padding:9px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);align-self:flex-start}
+  .msg.self{align-self:flex-end;background:#1a3166;border-color:rgba(96,165,250,.35)}
+  .msg.urgent{border-color:var(--err);background:rgba(220,38,38,.18)}
+  .msg-meta{display:flex;align-items:center;gap:6px;font-size:11.5px;margin-bottom:3px;flex-wrap:wrap}
+  .msg-meta b{color:var(--or)}
+  .msg-txt{font-size:15px;white-space:pre-wrap;word-break:break-word}
+  .comp{display:flex;gap:8px;padding:10px 12px;background:var(--panel);border-top:1px solid var(--line);align-items:center}
+  .comp input[type=text]{flex:1;min-width:0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#0b1020}
+  .urg-lbl{display:flex;align-items:center;gap:4px;font-size:12px;color:#fca5a5;cursor:pointer;white-space:nowrap}
+
+  /* Mode Tablette Chaire */
+  .chaire{flex:1;min-height:0;display:none;flex-direction:column;padding:12px;gap:10px;overflow:hidden}
+  .chaire.on{display:flex}
+  .ch-top{display:grid;grid-template-columns:220px 1fr;gap:10px}
+  .ch-timer{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+  .ch-timer .t{font-size:48px;font-weight:900;font-variant-numeric:tabular-nums;color:var(--or);line-height:1}
+  .ch-timer.run{border-color:var(--ok)}
+  .ch-alert{background:var(--panel);border:2px solid var(--or);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;justify-content:center}
+  .ch-alert.urgent{border-color:var(--err);background:rgba(220,38,38,.2)}
+  .ch-alert-k{font-size:11.5px;text-transform:uppercase;color:var(--mut);letter-spacing:.05em}
+  .ch-alert-v{font-size:24px;font-weight:800;color:#fff;margin-top:4px;word-break:break-word}
+  .ch-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+  .ch-quick button{padding:11px 10px;font-size:14px;font-weight:700;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+  .ch-quick button:active{transform:scale(.97);background:var(--pri)}
+  .ch-feed-box{flex:1;min-height:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+
+  @media(max-width:740px){
+    .member-grid{grid-template-columns:1fr}
+    .side{width:100%;display:flex}
+    .chat{display:none}
+    .main.room-open .side{display:none}
+    .main.room-open .chat{display:flex;width:100%}
+    .back-btn{display:inline-flex}
+    .ch-top{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <b>💬 INTERCOM ÉGLISE</b>
+    <span id="hdrMe" class="pill" style="display:none"></span>
+    <span class="pill ram" title="Aucun message n'est sauvegardé sur disque : tout s'efface au redémarrage">RAM · vidé au redémarrage</span>
+    <span style="flex:1"></span>
+    <button id="btnModeToggle" class="btn" style="display:none">🎤 Mode Chaire</button>
+    <button id="btnLogout" class="btn" style="display:none">Déconnexion</button>
+  </header>
+
+  <section id="viewLogin" class="login-wrap">
+    <div class="login-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <h3 style="margin:0;color:var(--or)">Connexion membre</h3>
+        <button id="btnDirRefresh" class="btn" type="button">↻ Actualiser</button>
+      </div>
+      <div id="loginInfo" style="color:var(--mut);font-size:13px">Sélectionnez votre compte (créé par la régie) puis saisissez votre code PIN :</div>
+      <div id="memberGrid" class="member-grid"></div>
+      <div id="pinBox" style="display:none;flex-direction:column;gap:8px;border-top:1px solid var(--line);padding-top:10px">
+        <div style="font-weight:700" id="pinWho"></div>
+        <input id="pinInput" class="pin-input" type="password" inputmode="numeric" maxlength="8" placeholder="••••">
+        <div class="pin-pad" id="pinPad"></div>
+        <div id="loginErr" style="color:var(--err);font-size:13px;min-height:18px"></div>
+        <button id="btnDoLogin" class="btn ok" type="button">Se connecter</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="viewChat" class="main" style="display:none">
+    <aside class="side" id="icSide"></aside>
+    <div class="chat">
+      <div class="chat-h">
+        <button id="btnBackList" class="btn back-btn" type="button">← Salons</button>
+        <b id="roomTitle" style="color:var(--or)">—</b>
+        <span id="roomSub" style="color:var(--mut);font-size:12px"></span>
+      </div>
+      <div id="chatFeed" class="feed"></div>
+      <form id="chatForm" class="comp">
+        <label class="urg-lbl"><input type="checkbox" id="chkUrgent"> ⚡ Urgent</label>
+        <input id="chatTxt" type="text" placeholder="Écrire un message…" autocomplete="off" maxlength="500">
+        <button class="btn pri" type="submit">Envoyer</button>
+      </form>
+    </div>
+  </section>
+
+  <section id="viewChaire" class="chaire">
+    <div class="ch-top">
+      <div id="chTimerCard" class="ch-timer">
+        <span class="ch-alert-k">Chronomètre scène</span>
+        <div id="chTimerVal" class="t">00:00</div>
+      </div>
+      <div id="chAlertBox" class="ch-alert">
+        <div class="ch-alert-k" id="chAlertFrom">Dernier message de la régie</div>
+        <div class="ch-alert-v" id="chAlertTxt">En attente de consignes…</div>
+      </div>
+    </div>
+    <div class="ch-quick" id="chQuick">
+      <button type="button" data-q="👍 Reçu">👍 Reçu</button>
+      <button type="button" data-q="🎤 Micro OK">🎤 Micro OK</button>
+      <button type="button" data-q="⏱ Besoin de +2 min">⏱ +2 min</button>
+      <button type="button" data-q="🎵 On passe au chant">🎵 Prochain chant</button>
+      <button type="button" data-q="💧 Besoin d'eau svp">💧 Besoin d'eau</button>
+      <button type="button" data-q="🙏 Temps de prière maintenant">🙏 Prière</button>
+    </div>
+    <div class="ch-feed-box">
+      <div id="chFeed" class="feed"></div>
+      <form id="chForm" class="comp">
+        <select id="chTarget" style="max-width:155px;background:#0b1020;border:1px solid var(--line);border-radius:8px;padding:8px"></select>
+        <input id="chTxt" type="text" placeholder="Répondre à la régie / équipe…" autocomplete="off" maxlength="500">
+        <button class="btn pri" type="submit">Envoyer</button>
+      </form>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const qs = new URLSearchParams(location.search);
+  const AUTH_KEY = 'mccs.icAuth';
+  let AUTH = null;
+  try { AUTH = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); } catch (e) { AUTH = null; }
+
+  let ST = null, es = null, selLoginMember = null;
+  let activeRoom = { type: 'group', id: 'grp_general' };
+  let chaireMode = qs.get('mode') === 'chaire';
+  const unread = {};
+  let stageTimer = null, chTimerInt = null;
+
+  function renderPinPad() {
+    const pad = $('pinPad');
+    pad.innerHTML = '';
+    ['1','2','3','4','5','6','7','8','9','⌫','0','Eff.'].forEach(k => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = k;
+      b.onclick = () => {
+        const inp = $('pinInput');
+        if (k === '⌫') inp.value = inp.value.slice(0, -1);
+        else if (k === 'Eff.') inp.value = '';
+        else if (inp.value.length < 8) inp.value += k;
+      };
+      pad.appendChild(b);
+    });
+  }
+
+  async function loadDirectory() {
+    const grid = $('memberGrid'), info = $('loginInfo');
+    grid.innerHTML = '';
+    try {
+      const r = await fetch('/api/intercom/directory', { cache: 'no-store' });
+      const d = await r.json();
+      const list = (d.members || []).filter(m => !m.builtin);
+      if (!list.length) {
+        info.textContent = 'Aucun compte membre créé pour le moment. Demandez à la régie OBS d\'ajouter votre compte dans l\'onglet « 💬 Équipe ».';
+        $('pinBox').style.display = 'none';
+        return;
+      }
+      info.textContent = 'Touchez votre nom puis saisissez votre code PIN :';
+      list.forEach(m => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'm-btn' + (selLoginMember && selLoginMember.id === m.id ? ' sel' : '');
+        const top = document.createElement('div');
+        const dot = document.createElement('span');
+        dot.className = 'dot' + (m.online ? ' on' : '');
+        const nm = document.createElement('b');
+        nm.textContent = m.name;
+        top.appendChild(dot); top.appendChild(nm);
+        const sub = document.createElement('span');
+        sub.style.cssText = 'font-size:12px;color:var(--mut)';
+        sub.textContent = m.roleLabel || m.role;
+        b.appendChild(top); b.appendChild(sub);
+        b.onclick = () => {
+          selLoginMember = m;
+          grid.querySelectorAll('.m-btn').forEach(x => x.classList.remove('sel'));
+          b.classList.add('sel');
+          $('pinBox').style.display = 'flex';
+          $('pinWho').textContent = m.name + ' (' + (m.roleLabel || m.role) + ')';
+          $('pinInput').value = '';
+          $('loginErr').textContent = '';
+          $('pinInput').focus();
+        };
+        grid.appendChild(b);
+      });
+    } catch (e) {
+      info.textContent = 'Serveur régie injoignable. Vérifiez le Wi-Fi.';
+    }
+  }
+
+  async function doLogin() {
+    if (!selLoginMember) { $('loginErr').textContent = 'Choisissez votre compte.'; return; }
+    const pin = $('pinInput').value.trim();
+    if (!pin) { $('loginErr').textContent = 'Entrez votre code PIN.'; return; }
+    $('btnDoLogin').disabled = true;
+    $('loginErr').textContent = '';
+    try {
+      const r = await fetch('/api/intercom/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ memberId: selLoginMember.id, pin })
+      });
+      const d = await r.json();
+      if (!r.ok || !d.ok) {
+        $('loginErr').textContent = d.error || 'Connexion refusée.';
+        return;
+      }
+      AUTH = { token: d.token, memberId: d.member.id };
+      try { localStorage.setItem(AUTH_KEY, JSON.stringify(AUTH)); } catch (e) {}
+      if (d.member.role === 'chaire' && !qs.has('mode')) chaireMode = true;
+      await enterApp();
+    } catch (e) {
+      $('loginErr').textContent = 'Erreur réseau.';
+    } finally {
+      $('btnDoLogin').disabled = false;
+    }
+  }
+
+  function showLoginView() {
+    if (es) { es.close(); es = null; }
+    $('viewLogin').style.display = 'flex';
+    $('viewChat').style.display = 'none';
+    $('viewChaire').classList.remove('on');
+    $('hdrMe').style.display = $('btnModeToggle').style.display = $('btnLogout').style.display = 'none';
+    loadDirectory();
+  }
+
+  function roomKey(type, targetId) {
+    if (type === 'group') return targetId;
+    const ids = [ST.me.id, targetId].sort();
+    return 'dm:' + ids[0] + ':' + ids[1];
+  }
+
+  function renderTimer() {
+    clearInterval(chTimerInt); chTimerInt = null;
+    const card = $('chTimerCard'), val = $('chTimerVal');
+    if (!stageTimer) { val.textContent = '00:00'; card.classList.remove('run'); return; }
+    const draw = () => {
+      const ms = (stageTimer.elapsedMs || 0) + (stageTimer.running && stageTimer.startedAt ? Math.max(0, Date.now() - stageTimer.startedAt) : 0);
+      const sec = Math.floor(ms / 1000);
+      const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+      val.textContent = (h ? String(h).padStart(2, '0') + ':' : '') + String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+      card.classList.toggle('run', !!stageTimer.running);
+    };
+    draw();
+    if (stageTimer.running) chTimerInt = setInterval(draw, 500);
+  }
+
+  function makeBubble(m) {
+    const d = document.createElement('div');
+    const isSelf = ST && ST.me && m.fromId === ST.me.id;
+    d.className = 'msg' + (isSelf ? ' self' : '') + (m.urgent ? ' urgent' : '');
+    const meta = document.createElement('div'); meta.className = 'msg-meta';
+    const b = document.createElement('b'); b.textContent = m.fromName || '';
+    const role = document.createElement('span'); role.className = 'pill'; role.textContent = m.fromRoleLabel || m.fromRole || '';
+    const ts = document.createElement('span'); ts.style.color = 'var(--mut)'; ts.textContent = m.timeStr || '';
+    meta.appendChild(b); meta.appendChild(role);
+    if (m.urgent) {
+      const u = document.createElement('span'); u.className = 'pill'; u.style.background = 'var(--err)'; u.style.color = '#fff'; u.textContent = '⚡ URGENT';
+      meta.appendChild(u);
+    }
+    meta.appendChild(ts);
+    const txt = document.createElement('div'); txt.className = 'msg-txt'; txt.textContent = m.text || '';
+    d.appendChild(meta); d.appendChild(txt);
+    return d;
+  }
+
+  function renderSide() {
+    if (!ST) return;
+    const side = $('icSide');
+    side.innerHTML = '';
+
+    const hG = document.createElement('div'); hG.className = 'side-h'; hG.textContent = 'Groupes';
+    side.appendChild(hG);
+    (ST.groups || []).forEach(g => {
+      const rk = g.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'room-btn' + (activeRoom.type === 'group' && activeRoom.id === g.id ? ' on' : '');
+      const ico = document.createElement('span'); ico.textContent = g.icon || '💬';
+      const wrap = document.createElement('span'); wrap.style.flex = '1';
+      const b = document.createElement('b'); b.textContent = g.name;
+      wrap.appendChild(b);
+      btn.appendChild(ico); btn.appendChild(wrap);
+      if (unread[rk] > 0) {
+        const u = document.createElement('span'); u.className = 'unread'; u.textContent = String(unread[rk]);
+        btn.appendChild(u);
+      }
+      btn.onclick = () => {
+        activeRoom = { type: 'group', id: g.id };
+        unread[rk] = 0;
+        $('viewChat').classList.add('room-open');
+        renderApp();
+      };
+      side.appendChild(btn);
+    });
+
+    const hM = document.createElement('div'); hM.className = 'side-h'; hM.textContent = 'Messages privés (1-à-1)';
+    side.appendChild(hM);
+    (ST.members || []).filter(m => m.id !== ST.me.id).forEach(m => {
+      const rk = roomKey('dm', m.id);
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'room-btn' + (activeRoom.type === 'dm' && activeRoom.id === m.id ? ' on' : '');
+      const dot = document.createElement('span'); dot.className = 'dot' + (m.online ? ' on' : '');
+      const wrap = document.createElement('span'); wrap.style.flex = '1';
+      const b = document.createElement('b'); b.textContent = m.name;
+      const sub = document.createElement('span'); sub.className = 'room-sub'; sub.textContent = m.roleLabel || m.role;
+      wrap.appendChild(b); wrap.appendChild(sub);
+      btn.appendChild(dot); btn.appendChild(wrap);
+      if (unread[rk] > 0) {
+        const u = document.createElement('span'); u.className = 'unread'; u.textContent = String(unread[rk]);
+        btn.appendChild(u);
+      }
+      btn.onclick = () => {
+        activeRoom = { type: 'dm', id: m.id };
+        unread[rk] = 0;
+        $('viewChat').classList.add('room-open');
+        renderApp();
+      };
+      side.appendChild(btn);
+    });
+  }
+
+  function renderChatFeed() {
+    if (!ST) return;
+    const rk = roomKey(activeRoom.type, activeRoom.id);
+    if (activeRoom.type === 'group') {
+      const g = (ST.groups || []).find(x => x.id === activeRoom.id);
+      $('roomTitle').textContent = g ? ((g.icon || '💬') + ' ' + g.name) : activeRoom.id;
+      $('roomSub').textContent = 'Groupe d\'équipe';
+    } else {
+      const m = (ST.members || []).find(x => x.id === activeRoom.id);
+      $('roomTitle').textContent = m ? m.name : activeRoom.id;
+      $('roomSub').textContent = m ? ((m.online ? '● En ligne · ' : '○ Hors ligne · ') + (m.roleLabel || m.role)) : '';
+    }
+    const feed = $('chatFeed');
+    feed.innerHTML = '';
+    const msgs = (ST.rooms && ST.rooms[rk]) || [];
+    if (!msgs.length) {
+      const em = document.createElement('div');
+      em.style.cssText = 'color:var(--mut);text-align:center;margin-top:24px';
+      em.textContent = 'Aucun message pour l\'instant (mémoire effacée au redémarrage).';
+      feed.appendChild(em);
+    } else {
+      msgs.forEach(m => feed.appendChild(makeBubble(m)));
+      feed.scrollTop = feed.scrollHeight;
+    }
+  }
+
+  function renderChaire() {
+    if (!ST) return;
+    const sel = $('chTarget'), prevVal = sel.value || 'dm:regie';
+    sel.innerHTML = '';
+    const oReg = document.createElement('option'); oReg.value = 'dm:regie'; oReg.textContent = '🎛 Régie OBS (privé)';
+    sel.appendChild(oReg);
+    (ST.groups || []).forEach(g => {
+      const o = document.createElement('option'); o.value = 'group:' + g.id; o.textContent = (g.icon || '💬') + ' ' + g.name;
+      sel.appendChild(o);
+    });
+    if ([...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
+
+    // Collecte les messages chaire + DM régie pour vue unifiée modérateur
+    const dmKey = roomKey('dm', 'regie');
+    const merged = []
+      .concat((ST.rooms && ST.rooms[dmKey]) || [])
+      .concat((ST.rooms && ST.rooms['grp_chaire']) || [])
+      .sort((a, b) => (a.at || 0) - (b.at || 0));
+
+    const latestRegie = [...merged].reverse().find(m => m.fromId !== ST.me.id);
+    const alertBox = $('chAlertBox');
+    if (latestRegie) {
+      $('chAlertFrom').textContent = 'De ' + latestRegie.fromName + ' · ' + (latestRegie.timeStr || '');
+      $('chAlertTxt').textContent = latestRegie.text;
+      alertBox.classList.toggle('urgent', !!latestRegie.urgent);
+    } else {
+      $('chAlertFrom').textContent = 'Dernier message de la régie';
+      $('chAlertTxt').textContent = 'En attente de consignes…';
+      alertBox.classList.remove('urgent');
+    }
+
+    const feed = $('chFeed');
+    feed.innerHTML = '';
+    merged.slice(-40).forEach(m => feed.appendChild(makeBubble(m)));
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function renderApp() {
+    if (!ST) return;
+    $('viewLogin').style.display = 'none';
+    $('hdrMe').style.display = $('btnModeToggle').style.display = $('btnLogout').style.display = '';
+    $('hdrMe').textContent = ST.me.name + ' · ' + (ST.me.roleLabel || ST.me.role);
+    $('btnModeToggle').textContent = chaireMode ? '💬 Mode WhatsApp' : '🎤 Mode Chaire';
+    $('viewChat').style.display = chaireMode ? 'none' : 'flex';
+    $('viewChaire').classList.toggle('on', chaireMode);
+    if (chaireMode) renderChaire();
+    else { renderSide(); renderChatFeed(); }
+  }
+
+  async function postSend(roomType, targetId, text, urgent) {
+    if (!AUTH || !text.trim()) return;
+    const r = await fetch('/api/intercom/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Intercom-Token': AUTH.token },
+      body: JSON.stringify({ roomType, targetId, text: text.trim(), urgent: !!urgent })
+    });
+    if (r.status === 401) { showLoginView(); return; }
+  }
+
+  function connectSSE() {
+    if (es) { es.close(); es = null; }
+    if (!AUTH) return;
+    es = new EventSource('/api/intercom/events?token=' + encodeURIComponent(AUTH.token));
+    es.onmessage = ev => {
+      try {
+        const m = JSON.parse(ev.data);
+        if (m.t === 'hello' && m.state) {
+          ST = m.state;
+          stageTimer = m.stageTimer || stageTimer;
+          renderTimer(); renderApp();
+        } else if (m.t === 'stageTimer') {
+          stageTimer = m.payload;
+          renderTimer();
+        } else if (m.t === 'directory' && ST) {
+          if (Array.isArray(m.members)) ST.members = m.members;
+          if (Array.isArray(m.groups)) ST.groups = m.groups;
+          renderApp();
+        } else if (m.t === 'msg' && m.message && ST) {
+          if (!ST.rooms) ST.rooms = {};
+          const arr = (ST.rooms[m.roomId] = ST.rooms[m.roomId] || []);
+          if (!arr.some(x => x.id === m.message.id)) arr.push(m.message);
+          if (arr.length > 120) arr.shift();
+          const curRk = roomKey(activeRoom.type, activeRoom.id);
+          if (!chaireMode && m.roomId !== curRk && m.message.fromId !== ST.me.id) {
+            unread[m.roomId] = (unread[m.roomId] || 0) + 1;
+          }
+          renderApp();
+        } else if (m.t === 'cleared' && ST) {
+          ST.rooms = {};
+          Object.keys(unread).forEach(k => delete unread[k]);
+          renderApp();
+        }
+      } catch (e) {}
+    };
+    es.onerror = () => {
+      if (es) { es.close(); es = null; }
+      setTimeout(async () => {
+        if (!AUTH) return;
+        const ok = await refreshState();
+        if (ok) connectSSE();
+      }, 2500);
+    };
+  }
+
+  async function refreshState() {
+    if (!AUTH || !AUTH.token) return false;
+    try {
+      const r = await fetch('/api/intercom/state', { cache: 'no-store', headers: { 'X-Intercom-Token': AUTH.token } });
+      if (r.status === 401) {
+        AUTH = null;
+        try { localStorage.removeItem(AUTH_KEY); } catch (e) {}
+        showLoginView();
+        return false;
+      }
+      const d = await r.json();
+      if (!d.ok) return false;
+      ST = d;
+      stageTimer = d.stageTimer || stageTimer;
+      renderTimer();
+      renderApp();
+      return true;
+    } catch (e) { return false; }
+  }
+
+  async function enterApp() {
+    const ok = await refreshState();
+    if (ok) connectSSE();
+  }
+
+  renderPinPad();
+  $('btnDirRefresh').onclick = loadDirectory;
+  $('btnDoLogin').onclick = doLogin;
+  $('pinInput').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doLogin(); } });
+  $('btnModeToggle').onclick = () => { chaireMode = !chaireMode; renderApp(); };
+  $('btnBackList').onclick = () => $('viewChat').classList.remove('room-open');
+  $('btnLogout').onclick = async () => {
+    if (AUTH && AUTH.token) {
+      fetch('/api/intercom/logout', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Intercom-Token': AUTH.token }, body: '{}' }).catch(() => {});
+    }
+    AUTH = null;
+    try { localStorage.removeItem(AUTH_KEY); } catch (e) {}
+    showLoginView();
+  };
+
+  $('chatForm').onsubmit = async e => {
+    e.preventDefault();
+    const inp = $('chatTxt'), val = inp.value.trim();
+    if (!val) return;
+    inp.value = '';
+    const urg = $('chkUrgent').checked;
+    $('chkUrgent').checked = false;
+    await postSend(activeRoom.type, activeRoom.id, val, urg);
+  };
+  $('chForm').onsubmit = async e => {
+    e.preventDefault();
+    const inp = $('chTxt'), val = inp.value.trim();
+    if (!val) return;
+    inp.value = '';
+    const [rt, tid] = ($('chTarget').value || 'dm:regie').split(':');
+    await postSend(rt, tid, val, false);
+  };
+  $('chQuick').querySelectorAll('button[data-q]').forEach(b => {
+    b.onclick = () => {
+      const [rt, tid] = ($('chTarget').value || 'dm:regie').split(':');
+      postSend(rt, tid, b.dataset.q, false);
+    };
+  });
+
+  if (AUTH && AUTH.token) enterApp();
+  else showLoginView();
+})();
+</script>
+</body>
+</html>

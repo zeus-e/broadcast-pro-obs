@@ -34,6 +34,7 @@ from pathlib import Path
 
 import licence
 import generer_scenes_obs as obs_gen
+import intercom
 import youtube_live
 import youtube_lyrics
 
@@ -73,7 +74,7 @@ MEDIA_EXTS = {
 MAX_REMOTE_SSE = 24
 ALLOWED_ROOT_FILES = {
     "dock.html", "overlay.html", "programme.html", "retour.html",
-    "multiview.html", "common.js", "qr.js", "books_i18n.js", "icone_mccs.ico",
+    "multiview.html", "intercom.html", "common.js", "qr.js", "books_i18n.js", "icone_mccs.ico",
 }
 ALLOWED_STATIC_PREFIXES = ("dock/", "bibles/", "visuels/", "vendor/")
 ALLOWED_STATIC_EXTS = {
@@ -657,6 +658,8 @@ class WifiShareManager:
                     "overlayBlack": f"{base}/overlay.html?target=live&out=1&outBg=black",
                     "retour": f"{base}/retour.html",
                     "programme": f"{base}/programme.html",
+                    "intercom": f"{base}/intercom.html",
+                    "chaire": f"{base}/intercom.html?mode=chaire",
                 }
                 if include_token and TABLET_TOKEN:
                     urls["tablet"] = f"{base}/dock.html#{TABLET_TOKEN}"
@@ -1165,6 +1168,7 @@ def _on_yt_live_change(st: dict):
 
 
 YT_LIVE = youtube_live.YouTubeLiveMonitor(on_change=_on_yt_live_change)
+INTERCOM = intercom.IntercomManager(APP_DATA / "intercom_directory.json")
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -1178,6 +1182,46 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def _has_tablet_token(self) -> bool:
         tok = self.headers.get("X-Tablet-Token", "")
         return bool(TABLET_MODE and TABLET_TOKEN and tok and secrets.compare_digest(tok, TABLET_TOKEN))
+
+    def _intercom_token(self, query_token: str = "") -> str:
+        return (self.headers.get("X-Intercom-Token") or query_token or "").strip()
+
+    def _intercom_member(self, query_token: str = ""):
+        return INTERCOM.resolve_session(self._intercom_token(query_token), is_local=self._is_local_client())
+
+    def handle_intercom_sse(self, member: dict):
+        q = INTERCOM.subscribe(member["id"])
+        try:
+            if getattr(self, "connection", None) is not None:
+                self.connection.settimeout(25)
+            self.wfile.write(
+                b"HTTP/1.1 200 OK\r\n"
+                b"Content-Type: text/event-stream\r\n"
+                b"Cache-Control: no-store\r\n"
+                b"X-Content-Type-Options: nosniff\r\n"
+                b"Connection: keep-alive\r\n\r\n"
+            )
+            self.wfile.flush()
+            hello = {
+                "t": "hello",
+                "state": INTERCOM.get_state_for(member["id"]),
+                "stageTimer": load_state().get("stageTimer"),
+            }
+            self.wfile.write(f"data: {json.dumps(hello, ensure_ascii=False)}\n\n".encode("utf-8"))
+            self.wfile.flush()
+            while True:
+                try:
+                    chunk = q.get(timeout=20)
+                except queue.Empty:
+                    chunk = b": ping\n\n"
+                if chunk is None:
+                    break
+                self.wfile.write(chunk)
+                self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.timeout, OSError):
+            pass
+        finally:
+            INTERCOM.unsubscribe(q)
 
     def _allowed_hosts(self) -> set[str]:
         hosts = {"localhost", "127.0.0.1", "::1", "::ffff:127.0.0.1"}
@@ -1464,6 +1508,20 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if not self._is_local_client():
                 return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
             return self.send_json({"ok": True, **YT_LIVE.status()})
+        if parsed.path == "/api/intercom/directory":
+            return self.send_json({"ok": True, **INTERCOM.public_directory()})
+        if parsed.path == "/api/intercom/state":
+            me = self._intercom_member()
+            if not me:
+                return self.send_json({"ok": False, "error": "Connexion requise"}, 401)
+            return self.send_json({"ok": True, **INTERCOM.get_state_for(me["id"]), "stageTimer": load_state().get("stageTimer")})
+        if parsed.path == "/api/intercom/events":
+            qs = urllib.parse.parse_qs(parsed.query or "")
+            qtok = str((qs.get("token") or [""])[0] or "")
+            me = self._intercom_member(qtok)
+            if not me:
+                return self.send_json({"ok": False, "error": "Connexion requise"}, 401)
+            return self.handle_intercom_sse(me)
         if parsed.path.startswith("/api/yt-audio/"):
             if not self._is_local_client():
                 return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
@@ -1560,6 +1618,45 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             }
             broadcast_sse({"t": "proposal", "proposal": prop})
             return self.send_json({"ok": True, "proposal": prop})
+
+        if parsed.path in ("/api/intercom/login", "/api/intercom/send", "/api/intercom/logout"):
+            if n > MAX_JSON_BYTES:
+                return self.send_json({"ok": False, "error": "Requête trop volumineuse"}, 413)
+            raw_ic = self.rfile.read(n) if n > 0 else b"{}"
+            try:
+                body_ic = json.loads(raw_ic.decode("utf-8"))
+                if not isinstance(body_ic, dict):
+                    body_ic = {}
+            except Exception:
+                return self.send_json({"ok": False, "error": "JSON invalide"}, 400)
+            if parsed.path == "/api/intercom/login":
+                ip = self.client_address[0] if self.client_address else ""
+                try:
+                    res = INTERCOM.login(str(body_ic.get("memberId") or ""), str(body_ic.get("pin") or ""), client_ip=ip)
+                    return self.send_json({"ok": True, **res})
+                except PermissionError as exc:
+                    return self.send_json({"ok": False, "error": str(exc)}, 429)
+                except ValueError as exc:
+                    return self.send_json({"ok": False, "error": str(exc)}, 401)
+            if parsed.path == "/api/intercom/logout":
+                INTERCOM.logout(self._intercom_token(str(body_ic.get("token") or "")))
+                return self.send_json({"ok": True})
+            me = self._intercom_member()
+            if not me:
+                return self.send_json({"ok": False, "error": "Connexion requise"}, 401)
+            try:
+                msg_ic = INTERCOM.send_message(
+                    me["id"],
+                    str(body_ic.get("roomType") or "group"),
+                    str(body_ic.get("targetId") or ""),
+                    str(body_ic.get("text") or ""),
+                    urgent=bool(body_ic.get("urgent")),
+                )
+                return self.send_json({"ok": True, "message": msg_ic})
+            except PermissionError as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, 403)
+            except ValueError as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, 400)
 
         if not self._is_local_client():
             return self.send_json({"ok": False, "error": "Accès réservé au poste régie"}, 403)
@@ -1665,6 +1762,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             msg = body.get("msg")
             if isinstance(msg, dict):
                 broadcast_sse(msg)
+                if msg.get("t") == "stageTimer" and isinstance(msg.get("payload"), dict):
+                    INTERCOM.broadcast_stage_timer(msg["payload"])
             return self.send_json({"ok": True})
         if parsed.path == "/api/licence":
             res = licence.activate(body.get("key", ""))
@@ -1782,6 +1881,33 @@ class Handler(http.server.SimpleHTTPRequestHandler):
                 else:
                     return self.send_json({"ok": False, "error": "Action YouTube Live invalide"}, 400)
                 return self.send_json({"ok": True, **st})
+            except Exception as exc:
+                return self.send_json({"ok": False, "error": str(exc)}, 400)
+        if parsed.path == "/api/intercom/admin":
+            action = str(body.get("action") or "").strip().lower()
+            try:
+                out: dict = {}
+                if action == "add_member":
+                    out = INTERCOM.add_member(str(body.get("name") or ""), str(body.get("role") or ""), str(body.get("pin") or ""))
+                elif action == "update_member":
+                    out = {"member": INTERCOM.update_member(str(body.get("memberId") or ""), str(body.get("name") or ""), str(body.get("role") or ""))}
+                elif action == "delete_member":
+                    INTERCOM.delete_member(str(body.get("memberId") or ""))
+                elif action == "reset_pin":
+                    out = INTERCOM.reset_pin(str(body.get("memberId") or ""), str(body.get("pin") or ""))
+                elif action == "add_group":
+                    mids = body.get("memberIds") if isinstance(body.get("memberIds"), list) else None
+                    out = {"group": INTERCOM.add_group(str(body.get("name") or ""), str(body.get("icon") or "💬"), mids)}
+                elif action == "update_group":
+                    mids = body.get("memberIds") if isinstance(body.get("memberIds"), list) else None
+                    out = {"group": INTERCOM.update_group(str(body.get("groupId") or ""), str(body.get("name") or ""), str(body.get("icon") or ""), mids)}
+                elif action == "delete_group":
+                    INTERCOM.delete_group(str(body.get("groupId") or ""))
+                elif action == "clear_messages":
+                    INTERCOM.clear_messages()
+                else:
+                    return self.send_json({"ok": False, "error": "Action Intercom invalide"}, 400)
+                return self.send_json({"ok": True, **out, "state": INTERCOM.get_state_for("regie")})
             except Exception as exc:
                 return self.send_json({"ok": False, "error": str(exc)}, 400)
         return self.send_json({"error": "Endpoint inconnu"}, 404)

@@ -114,7 +114,7 @@ async function initSession() {
       $('brandTitle').textContent = 'ASSISTANT SALLE — TABLETTE';
       $('btnLive').style.display = $('btnClear').style.display = 'none';
       $('btnPropose').style.display = '';
-      [2, 3, 4, 5, 6, 7].forEach(t => { const b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.style.display = 'none'; });
+      [2, 3, 4, 5, 6, 7, 8].forEach(t => { const b = document.querySelector('#tabs button[data-tab="' + t + '"]'); if (b) b.style.display = 'none'; });
       if (activeTab > 1) activeTab = 0;
       toast('Mode Assistant Tablette actif.');
     } else if (d.role === 'readonly') {
@@ -291,7 +291,7 @@ $('stQuick').querySelectorAll('button').forEach(b => b.onclick = () => { $('stMs
   if (typeof syncRailCorner === 'function') syncRailCorner();
   loadRecentVerses(); loadCountdownUI(); loadTickerUI(); loadSermonUI(); loadStageControls(); renderSites(); updateBadgePrev();
   $('spRole').value = S.speakerRole; $('donation').value = S.donation; $('donationUrl').value = S.donationUrl || ''; $('chkDonationQr').checked = !!S.donationQr; $('syncTheme').checked = !!S.syncTheme;
-  await loadLicence(); await loadOutputStatus(); if (SESSION.role === 'operator' && typeof loadWifiShare === 'function') await loadWifiShare(); if (SESSION.role === 'operator' && typeof loadYtLive === 'function') await loadYtLive(); await initBibles(); await loadSongs(); await loadSpeakers(); await loadVisuels(); await loadMediaList(); await renderLogoSlots();
+  await loadLicence(); await loadOutputStatus(); if (SESSION.role === 'operator' && typeof loadWifiShare === 'function') await loadWifiShare(); if (SESSION.role === 'operator' && typeof loadYtLive === 'function') await loadYtLive(); if (SESSION.role === 'operator' && typeof initIntercomDock === 'function') await initIntercomDock(); await initBibles(); await loadSongs(); await loadSpeakers(); await loadVisuels(); await loadMediaList(); await renderLogoSlots();
   const cs = speakers.find(x => x.id === sp); if (cs) { S.presets.orateur.title = fullName(cs); renderPresets(); }
   if (SESSION.role === 'operator' && PG.orgLines && PG.orgLines[0] === 'VOTRE ÉGLISE' && !MCCS.ls.get('mccs.onboarded', false)) openOnboarding();
   if (SESSION.role === 'operator' && obsCfg.auto) ObsWS.connect();

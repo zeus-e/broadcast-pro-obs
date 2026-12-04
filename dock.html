@@ -95,6 +95,7 @@
   <button data-tab="2" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg><span>Orateur</span></button>
   <button data-tab="6" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg><span>Conducteur</span></button>
   <button data-tab="7" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/></svg><span>Live</span></button>
+  <button data-tab="8" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Équipe</span><span id="icUnreadBadge" class="ic-tab-badge" style="display:none">0</span></button>
   <button data-tab="5" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg><span>Médias</span></button>
   <button data-tab="3" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Programme</span></button>
   <button data-tab="4" role="tab" aria-selected="false"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Réglages</span></button>
@@ -314,6 +315,46 @@
   <h4>Jours &amp; événements</h4>
   <div id="pgDays"></div>
   <div class="row" style="flex-wrap:wrap"><button id="pgAdd" class="pri">＋ Ajouter un jour</button><button type="button" class="sm fix spell-btn" id="btnSpellPg" title="Corriger automatiquement l'orthographe et les accents (hors ligne)">✓ Corriger</button><button id="pgReset" class="sm">Réinitialiser</button><button id="pgPng" class="go">⬇ Exporter en PNG</button></div>
+  <h4>🎨 Personnaliser l'affiche</h4>
+  <div class="card pg-design-card">
+    <div class="row" style="flex-wrap:wrap">
+      <label class="col" style="min-width:160px">Mise en page<select id="pgLayout">
+        <option value="classic">Classique centrée (3 colonnes)</option>
+        <option value="modern">Moderne (2 colonnes horizontales)</option>
+        <option value="minimal">Épurée / Verre sur photo</option>
+      </select></label>
+      <label class="col" style="min-width:170px">Police de l'affiche<select id="pgFont">
+        <option value="inherit">Même que l'église</option>
+        <option value="condensed">Broadcast Condensée (TV)</option>
+        <option value="modern">Moderne Épurée (Sans-serif)</option>
+        <option value="impact">Impact (Titres forts)</option>
+        <option value="classic">Classique Serif (Georgia)</option>
+        <option value="editorial">Éditorial / Livre (Palatino)</option>
+        <option value="calligraphy">Calligraphie Raffinée</option>
+        <option value="script">Manuscrit Doux</option>
+        <option value="brush">Pinceau / Louange</option>
+        <optgroup id="pgFontCustom" label="Polices importées"></optgroup>
+      </select></label>
+    </div>
+    <div class="pg-design-grid">
+      <label class="col"><div>Taille titre : <span id="pgTitleSizeV"></span></div><input type="range" id="pgTitleSize" min="64" max="120" step="2"></label>
+      <label class="col"><div>Taille thème : <span id="pgThemeSizeV"></span></div><input type="range" id="pgThemeSize" min="22" max="52" step="2"></label>
+      <label class="col"><div>Taille cartes : <span id="pgCardScaleV"></span></div><input type="range" id="pgCardScale" min="75" max="115" step="5"></label>
+      <label class="col"><div>Voile sur photo : <span id="pgVeilOpV"></span></div><input type="range" id="pgVeilOp" min="0" max="100" step="2"></label>
+    </div>
+    <div class="row" style="flex-wrap:wrap;gap:10px;margin-top:4px">
+      <label class="fix"><input type="checkbox" id="pgShowIcons"> Icônes haut-droit</label>
+      <label class="fix"><input type="checkbox" id="pgShowLogos"> Logos bas</label>
+      <label class="fix"><input type="checkbox" id="pgShowTheme"> Citation thème</label>
+      <label class="fix"><input type="checkbox" id="pgShowAddr"> Adresse</label>
+      <label class="fix"><input type="checkbox" id="pgCustomCols"> Couleurs propres à l'affiche</label>
+    </div>
+    <div class="row" id="pgColsRow" style="display:none;flex-wrap:wrap;margin-top:6px">
+      <label class="col">Fond<input type="color" id="pgColBg"></label>
+      <label class="col">Cartes<input type="color" id="pgColCard"></label>
+      <label class="col">Accent / Or<input type="color" id="pgColAcc"></label>
+    </div>
+  </div>
   <div class="mut" id="pgMsg"></div>
   <h4>Aperçu du programme</h4>
   <div class="frame" id="progFrame"><iframe src="programme.html?headless=1" title="Programme"></iframe></div>
@@ -609,6 +650,62 @@
   <div class="mut" style="margin:4px 0 6px" id="ytChatHint">Cliquez sur <b>👁 Aperçu</b> ou <b>▶ Diffuser</b> pour afficher un commentaire du chat à l'écran en bandeau.</div>
   <div class="list yt-chat-list" id="ytChatList" aria-live="polite"></div>
 </section>
+
+<!-- ===================== 9. INTERCOM ÉQUIPE (WHATSAPP RÉGIE & CHAIRE) ===================== -->
+<section class="pane" id="pane8">
+  <div class="ic-head-bar">
+    <span class="mut" id="icOnlineSummary">0 membre en ligne · Messages effacés au redémarrage</span>
+    <span style="flex:1"></span>
+    <button type="button" class="sm pri fix" id="btnIcWifi">📡 QR Code Équipe / Chaire</button>
+    <button type="button" class="sm stop fix" id="btnIcClear" title="Vider immédiatement la mémoire des messages">🗑 Vider messages</button>
+  </div>
+
+  <div class="ic-shell">
+    <aside class="ic-side" id="icDockSide"></aside>
+    <div class="ic-chat-pane">
+      <div class="ic-chat-head">
+        <b id="icRoomTitle" style="color:var(--or)">📢 Général Équipe</b>
+        <span class="mut" id="icRoomSub">Groupe permanent</span>
+      </div>
+      <div class="ic-feed" id="icDockFeed" aria-live="polite"></div>
+      <div class="ic-comp">
+        <label class="fix" style="color:#fca5a5"><input type="checkbox" id="icDockUrgent"> ⚡ Urgent</label>
+        <input id="icDockTxt" placeholder="Message à la chaire / aux musiciens / à la sono…" autocomplete="off" maxlength="500">
+        <button type="button" class="pri fix" id="btnIcSend">Envoyer</button>
+      </div>
+    </div>
+  </div>
+
+  <details class="ic-admin-box">
+    <summary>👥 Gérer les membres &amp; groupes (Comptes permanents)</summary>
+    <div id="icCredBox" class="ic-cred-box" style="display:none"></div>
+    <h5 style="margin:8px 0 4px">Ajouter un membre (Accès Wi-Fi par code PIN)</h5>
+    <div class="row" style="flex-wrap:wrap;gap:6px">
+      <input id="icNewName" placeholder="Nom ou Prénom (ex. Modérateur Jean)" style="flex:1;min-width:160px">
+      <select id="icNewRole" style="max-width:170px">
+        <option value="chaire">Chaire / Modérateur</option>
+        <option value="musicien">Musicien</option>
+        <option value="chantre">Chantre</option>
+        <option value="sono">Sono / Technique</option>
+        <option value="camera">Caméra</option>
+        <option value="accueil">Accueil</option>
+      </select>
+      <input id="icNewPin" placeholder="PIN (auto si vide)" maxlength="8" inputmode="numeric" style="max-width:120px">
+      <button type="button" class="pri fix" id="btnIcAddMember">＋ Ajouter membre</button>
+    </div>
+    <div class="ic-adm-list" id="icMembersList"></div>
+
+    <h5 style="margin:10px 0 4px">Groupes de discussion permanents</h5>
+    <div class="row" style="flex-wrap:wrap;gap:6px">
+      <input id="icGrpIcon" value="💬" maxlength="4" style="max-width:48px;text-align:center">
+      <input id="icGrpName" placeholder="Nom du groupe (ex. Groupe Cuivres, Sécurité)" style="flex:1;min-width:170px">
+      <label class="fix"><input type="checkbox" id="icGrpAll" checked> Tous les membres</label>
+      <button type="button" class="pri fix" id="btnIcAddGroup">＋ Créer groupe</button>
+    </div>
+    <div class="row" id="icGrpMembersPick" style="display:none;flex-wrap:wrap;gap:8px;margin-top:6px"></div>
+    <div class="ic-adm-list" id="icGroupsList"></div>
+  </details>
+</section>
 </main>
 </div>
 
@@ -650,6 +747,8 @@
       <button type="button" class="sm" data-wt="overlayBlack" role="tab" aria-selected="false">📽 Écran Salle (Noir)</button>
       <button type="button" class="sm" data-wt="retour" role="tab" aria-selected="false">🎤 Retour Scène</button>
       <button type="button" class="sm" data-wt="programme" role="tab" aria-selected="false">📅 Programme HD</button>
+      <button type="button" class="sm" data-wt="intercom" role="tab" aria-selected="false">💬 Intercom Équipe</button>
+      <button type="button" class="sm" data-wt="chaire" role="tab" aria-selected="false">🎤 Tablette Chaire</button>
       <button type="button" class="sm" data-wt="tablet" role="tab" aria-selected="false">📱 Tablette Assistant</button>
     </div>
     <div class="wifi-qr-box" id="wifiQrArea">
@@ -741,6 +840,7 @@
 <script src="dock/media-layers.js"></script>
 <script src="dock/conducteur-obs.js"></script>
 <script src="dock/live-chat.js"></script>
+<script src="dock/intercom.js"></script>
 <script src="dock/stage-extras.js"></script>
 </body>
 </html>

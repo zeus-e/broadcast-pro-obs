@@ -42,6 +42,54 @@ function initPG() {
   bindPG('pgTitle', () => PG.title, v => PG.title = v);
   bindPG('pgTheme', () => PG.theme, v => PG.theme = v);
   bindPG('pgAddress', () => PG.address, v => PG.address = v);
+  if (!PG.design || typeof PG.design !== 'object') PG.design = MCCS.clone(MCCS.DEFAULT_PROGRAMME.design);
+  const dg = PG.design;
+  const syncColVis = () => { if ($('pgColsRow')) $('pgColsRow').style.display = dg.customColors ? 'flex' : 'none'; };
+  const bindSel = (id, key) => { const el = $(id); if (!el) return; el.value = dg[key]; el.onchange = () => { dg[key] = el.value; pushPG(); }; };
+  const bindRng = (id, key, unit) => {
+    const el = $(id), sp = $(id + 'V'); if (!el) return;
+    el.value = dg[key]; if (sp) sp.textContent = dg[key] + (unit || '');
+    el.oninput = () => { dg[key] = +el.value; if (sp) sp.textContent = dg[key] + (unit || ''); pushPG(); };
+  };
+  const bindChk = (id, key, extra) => {
+    const el = $(id); if (!el) return;
+    el.checked = !!dg[key];
+    el.onchange = () => { dg[key] = el.checked; if (extra) extra(); pushPG(); };
+  };
+  const bindCol = (id, key) => {
+    const el = $(id); if (!el) return;
+    el.value = dg[key] || '#141A5E';
+    el.oninput = () => { dg[key] = el.value; pushPG(); };
+  };
+  if ($('pgFontCustom') && location.protocol.startsWith('http')) {
+    fetch('/api/fonts', { cache: 'no-store' }).then(r => r.ok ? r.json() : []).then(list => {
+      const og = $('pgFontCustom');
+      if (!og || !Array.isArray(list)) return;
+      og.innerHTML = '';
+      list.forEach(f => {
+        const o = document.createElement('option');
+        o.value = 'custom:' + (f.family || '');
+        o.textContent = f.family || 'Police';
+        og.appendChild(o);
+      });
+      if ($('pgFont') && dg.font) $('pgFont').value = dg.font;
+    }).catch(() => {});
+  }
+  bindSel('pgLayout', 'layout');
+  bindSel('pgFont', 'font');
+  bindRng('pgTitleSize', 'titleSize', ' px');
+  bindRng('pgThemeSize', 'themeSize', ' px');
+  bindRng('pgCardScale', 'cardScale', ' %');
+  bindRng('pgVeilOp', 'veilOpacity', ' %');
+  bindChk('pgShowIcons', 'showIcons');
+  bindChk('pgShowLogos', 'showLogos');
+  bindChk('pgShowTheme', 'showTheme');
+  bindChk('pgShowAddr', 'showAddress');
+  bindChk('pgCustomCols', 'customColors', syncColVis);
+  bindCol('pgColBg', 'bgColor');
+  bindCol('pgColCard', 'cardColor');
+  bindCol('pgColAcc', 'accentColor');
+  syncColVis();
   renderDays();
   refreshBrand();
 }

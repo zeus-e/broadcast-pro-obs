@@ -186,7 +186,13 @@
       { id: 'd3', day: 'VENDREDI', title: 'JOURNÉE DE PRIÈRE', time: '19h-21h' },
       { id: 'd4', day: 'SAMEDI', title: 'JOURNÉE DE PRIÈRE', time: '16h-18h' },
       { id: 'd5', day: 'DIMANCHE', title: 'CULTE D\'ADORATION', time: '10h-12h30' }
-    ]
+    ],
+    design: {
+      layout: 'classic', font: 'inherit', titleSize: 112, themeSize: 40,
+      cardScale: 100, veilOpacity: 86, showIcons: true, showLogos: true,
+      showTheme: true, showAddress: true, customColors: false,
+      bgColor: '#0B1D6E', cardColor: '#141A5E', accentColor: '#F5D033'
+    }
   };
 
   const DEFAULT_SETTINGS = {
@@ -230,7 +236,11 @@
     s.setProperty('--blanc', th.blanc); s.setProperty('--roi1-rgb', hexRgb(th.roi1));
     return th;
   }
-  const getProgramme = () => merge(DEFAULT_PROGRAMME, ls.get('mccs.programme', {}));
+  const getProgramme = () => {
+    const p = merge(DEFAULT_PROGRAMME, ls.get('mccs.programme', {}));
+    p.design = Object.assign(clone(DEFAULT_PROGRAMME.design), p.design || {});
+    return p;
+  };
   function getSettings() {
     const s = merge(DEFAULT_SETTINGS, ls.get('mccs.settings', {}));
     s.presets = Object.assign(clone(DEFAULT_SETTINGS.presets), s.presets || {});

@@ -266,6 +266,10 @@ def main():
         except Exception:
             pass
         try:
+            serveur.INTERCOM.close_all()
+        except Exception:
+            pass
+        try:
             srv.shutdown()
         except Exception:
             pass
